@@ -13,6 +13,55 @@ type LookupManagementPageProps = {
   onSessionExpired: () => void;
 };
 
+const CATEGORY_LANGUAGES = [
+  { code: 'hi', label: 'हिन्दी' },
+  { code: 'ta', label: 'தமிழ்' },
+  { code: 'te', label: 'తెలుగు' },
+  { code: 'kn', label: 'ಕನ್ನಡ' },
+  { code: 'ml', label: 'മലയാളം' },
+  { code: 'mr', label: 'मराठी' },
+  { code: 'bn', label: 'বাংলা' },
+  { code: 'gu', label: 'ગુજરાતી' },
+  { code: 'pa', label: 'ਪੰਜਾਬੀ' },
+  { code: 'or', label: 'ଓଡ଼ିଆ' },
+  { code: 'ur', label: 'اردو' },
+] as const;
+
+function blankNames() {
+  return Object.fromEntries(CATEGORY_LANGUAGES.map(language => [language.code, '']));
+}
+
+function filledNames(names: Record<string, string>) {
+  return Object.fromEntries(
+    Object.entries(names)
+      .filter(([, value]) => value.trim())
+      .map(([code, value]) => [code, value.trim()]),
+  );
+}
+
+function LanguageFields({
+  names,
+  onChange,
+}: {
+  names: Record<string, string>;
+  onChange: (code: string, value: string) => void;
+}) {
+  return (
+    <div className="work-category-languages">
+      {CATEGORY_LANGUAGES.map(language => (
+        <label key={language.code}>
+          {language.label}
+          <input
+            maxLength={120}
+            value={names[language.code] ?? ''}
+            onChange={event => onChange(language.code, event.target.value)}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 function slugFromName(name: string) {
   return name
     .trim()
@@ -37,6 +86,9 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
   const [editSlug, setEditSlug] = useState('');
   const [editIcon, setEditIcon] = useState('');
   const [editSortOrder, setEditSortOrder] = useState(0);
+  const [names, setNames] = useState<Record<string, string>>(blankNames);
+  const [editNames, setEditNames] = useState<Record<string, string>>(blankNames);
+  const translates = collection === 'work-categories';
 
   const handleNameChange = (value: string) => {
     setName(value);
@@ -45,12 +97,18 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const created = await create({ name: name.trim(), slug: slug.trim(), icon: icon.trim() });
+    const created = await create({
+      name: name.trim(),
+      slug: slug.trim(),
+      icon: icon.trim(),
+      names: translates ? filledNames(names) : undefined,
+    });
     if (!created) return;
     setName('');
     setSlug('');
     setSlugEdited(false);
     setIcon('');
+    setNames(blankNames());
   };
 
   const beginEdit = (item: (typeof categories)[number]) => {
@@ -59,6 +117,7 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
     setEditSlug(item.slug);
     setEditIcon(item.icon);
     setEditSortOrder(item.sort_order);
+    setEditNames({ ...blankNames(), ...item.names });
   };
 
   const handleUpdate = async (event: FormEvent<HTMLFormElement>, item: (typeof categories)[number]) => {
@@ -68,6 +127,7 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
       slug: editSlug.trim(),
       icon: editIcon.trim(),
       sort_order: editSortOrder,
+      names: translates ? { ...blankNames(), ...editNames } : undefined,
     })) {
       setEditingId('');
     }
@@ -83,7 +143,11 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
             <span className="eyebrow-sub">{title}</span>
           </div>
           <h1>{title}</h1>
-          <p className="page-description">{`Add, edit, and remove ${plural} used across the marketplace.`}</p>
+          <p className="page-description">
+            {translates
+              ? 'Add, edit, and remove job types. The name is English. Fill the other languages so every app shows the same job.'
+              : `Add, edit, and remove ${plural} used across the marketplace.`}
+          </p>
         </div>
         <button className="button button-secondary" onClick={() => void load()} disabled={loading}>
           <RefreshCw size={15} />
@@ -124,6 +188,9 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
             {saving ? <LoadingIndicator label="Adding…" className="loading-indicator-compact" /> : `Add ${collection === 'work-categories' ? 'category' : 'type'}`}
           </button>
         </div>
+        {translates ? (
+          <LanguageFields names={names} onChange={(code, value) => setNames(current => ({ ...current, [code]: value }))} />
+        ) : null}
         {error ? <div className="inline-error" role="alert">{error}</div> : null}
         {notice ? <div className="inline-notice" role="status">{notice}</div> : null}
       </form>
@@ -172,6 +239,12 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
                           {busyId === category.id ? <LoadingIndicator label="Saving…" className="loading-indicator-compact" /> : <><Check size={14} /> Save</>}
                         </button>
                         <button className="text-button" onClick={() => setEditingId('')} type="button"><X size={14} /> Cancel</button>
+                        {translates ? (
+                          <LanguageFields
+                            names={editNames}
+                            onChange={(code, value) => setEditNames(current => ({ ...current, [code]: value }))}
+                          />
+                        ) : null}
                       </form>
                     </td>
                   </tr>

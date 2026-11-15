@@ -9,6 +9,7 @@ export type LookupItem = {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  names?: Record<string, string>;
 };
 
 export type CreateLookupItem = {
@@ -17,6 +18,7 @@ export type CreateLookupItem = {
   icon: string;
   sort_order: number;
   is_active: boolean;
+  names?: Record<string, string>;
 };
 
 export type UpdateLookupItem = Partial<Omit<CreateLookupItem, 'is_active'>> & {

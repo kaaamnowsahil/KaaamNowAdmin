@@ -46,6 +46,7 @@ export function useLookupItems({ token, collection, onSessionExpired }: UseWorkC
     slug: string;
     name: string;
     icon: string;
+    names?: Record<string, string>;
   }) => {
     setSaving(true);
     setError('');
@@ -57,6 +58,7 @@ export function useLookupItems({ token, collection, onSessionExpired }: UseWorkC
         icon: input.icon,
         sort_order: categories.length,
         is_active: true,
+        names: input.names,
       });
       setCategories(current => [...current, category].sort((a, b) => a.sort_order - b.sort_order));
       setNotice(`${category.name} added.`);
@@ -72,7 +74,7 @@ export function useLookupItems({ token, collection, onSessionExpired }: UseWorkC
 
   const update = async (
     item: LookupItem,
-    changes: { slug: string; name: string; icon: string; sort_order: number },
+    changes: { slug: string; name: string; icon: string; sort_order: number; names?: Record<string, string> },
   ) => {
     setBusyId(item.id);
     setError('');

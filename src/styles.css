@@ -643,6 +643,10 @@ h1 { margin-top: 6px; color: #171a2a; font-size: 24px; font-weight: 700; letter-
 .audit-event p { color: #70778a; font-size: 8px; line-height: 1.5; overflow-wrap: anywhere; }
 .work-category-form, .work-category-list { padding: 17px; }
 .work-category-fields { display: grid; grid-template-columns: minmax(180px,1.3fr) minmax(160px,1fr) minmax(130px,.8fr) auto; align-items: end; gap: 12px; }
+.work-category-languages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.work-category-edit .work-category-languages { grid-column: 1 / -1; }
+.work-category-languages label, .work-category-edit .work-category-languages label { display: flex; min-width: 0; flex-direction: column; gap: 7px; color: #4d5365; font-size: 9px; font-weight: 600; }
+.work-category-languages input { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #e2e4ec; border-radius: 8px; color: #303547; background: white; font-size: 12px; }
 .work-category-fields label { display: flex; min-width: 0; flex-direction: column; gap: 7px; color: #4d5365; font-size: 9px; font-weight: 600; }
 .work-category-fields input { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #e2e4ec; border-radius: 8px; color: #303547; background: white; font-size: 9px; }
 .work-category-fields .button { height: 36px; }
@@ -702,6 +706,7 @@ h1 { margin-top: 6px; color: #171a2a; font-size: 24px; font-weight: 700; letter-
   .table-actions { width: 100%; }
   .table-search { flex: 1; }
   .work-category-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .work-category-languages { grid-template-columns: 1fr; }
   .shift-filter-create { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 
