@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { BookingLedgerTab } from '@/features/marketplace/BookingLedgerTab';
 import { LiveBookingsTab } from '@/features/marketplace/LiveBookingsTab';
+import { LocalityPostingTab } from '@/features/marketplace/LocalityPostingTab';
 import { LivePricingTab } from '@/features/marketplace/LivePricingTab';
 import { PoliciesTab } from '@/features/marketplace/PoliciesTab';
 import { PromoCodesTab } from '@/features/marketplace/PromoCodesTab';
@@ -23,6 +24,7 @@ type Tab =
   | 'live-pricing'
   | 'live-bookings'
   | 'search-radius'
+  | 'locality'
   | 'withdrawals'
   | 'terms';
 
@@ -37,6 +39,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'live-pricing', label: 'Live Work pricing & charges' },
   { id: 'live-bookings', label: 'Live Work bookings' },
   { id: 'search-radius', label: 'Search radius' },
+  { id: 'locality', label: 'Workers nearby' },
   { id: 'withdrawals', label: 'Withdrawals' },
   { id: 'terms', label: 'T&C acceptances' },
 ];
@@ -97,6 +100,7 @@ export function MarketplacePage({ token, onSessionExpired }: MarketplacePageProp
       {tab === 'live-pricing' && <LivePricingTab {...props} />}
       {tab === 'live-bookings' && <LiveBookingsTab {...props} />}
       {tab === 'search-radius' && <SearchRadiusTab {...props} />}
+      {tab === 'locality' && <LocalityPostingTab {...props} />}
       {tab === 'withdrawals' && <WithdrawalSettingsTab {...props} />}
       {tab === 'terms' && <TermsAcceptancesTab {...props} />}
     </section>

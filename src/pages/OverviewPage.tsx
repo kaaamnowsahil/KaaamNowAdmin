@@ -18,7 +18,7 @@ import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { StatusBadge } from '@/components/StatusBadge';
 import type { AdminShift, Payment, Payout, SupportTicket, Worker } from '@/types';
 import { downloadCsv } from '@/utils/csv';
-import { formatCompactRupees, formatCount, formatMinorRupees } from '@/utils/format';
+import { formatCount, formatMinorRupees } from '@/utils/format';
 import { recentActivity, shiftsNeedingWorkers } from './overviewLogic';
 
 type OverviewPageProps = {
@@ -120,7 +120,7 @@ export function OverviewPage({
         <MetricCard label="Total workers" value={metrics ? formatCount(metrics.workers_total) : UNAVAILABLE} note="Worker profiles in the database" icon={UsersRound} iconTone="tone-purple" />
         <MetricCard label="Verified businesses" value={verifiedBusinesses === null ? UNAVAILABLE : formatCount(verifiedBusinesses)} note="of {{count}} business profiles" noteValues={{ count: metrics?.businesses_total ?? UNAVAILABLE }} icon={Building2} iconTone="tone-blue" />
         <MetricCard label="Shifts in marketplace" value={metrics ? formatCount(metrics.shifts_total) : UNAVAILABLE} note="{{count}} open shifts need more workers" noteValues={{ count: understaffed }} icon={BriefcaseBusiness} iconTone="tone-orange" />
-        <MetricCard label="Succeeded payments" value={metrics ? formatCompactRupees(metrics.payments_succeeded_minor / 100) : UNAVAILABLE} note="Provider-confirmed business charges" icon={CircleDollarSign} iconTone="tone-green" />
+        <MetricCard label="Succeeded payments" value={metrics ? formatMinorRupees(metrics.payments_succeeded_minor) : UNAVAILABLE} note="Razorpay-confirmed business charges" icon={CircleDollarSign} iconTone="tone-green" />
       </section>
 
       <section className="overview-main-grid">
