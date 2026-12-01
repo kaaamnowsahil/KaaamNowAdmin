@@ -10,7 +10,7 @@ import {
 } from '@/api/adminResources';
 import { AppLoader } from '@/components/AppLoader';
 
-type MessageEvent = 'login' | 'signup' | 'order_complete' | 'account_approved';
+type MessageEvent = 'login' | 'signup' | 'order_complete' | 'account_approved' | 'account_rejected';
 type MessageChannel = 'whatsapp' | 'email';
 type MessageAudience = 'worker' | 'business' | 'all';
 
@@ -40,6 +40,7 @@ const EVENTS: { id: MessageEvent; label: string }[] = [
   { id: 'signup', label: 'Signup' },
   { id: 'order_complete', label: 'Order complete' },
   { id: 'account_approved', label: 'Account approved' },
+  { id: 'account_rejected', label: 'Account rejected' },
 ];
 
 const LANGUAGES = ['en', 'hi', 'ta', 'te', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'ur'];
@@ -151,8 +152,8 @@ export function MessageManager({ token, onSessionExpired }: MessageManagerProps)
         <div>
           <h2>Customer messages</h2>
           <p>
-            Sent on login, signup, account approval, and when a job is completed. Use {'{name}'} {'{role}'} {'{when}'}{' '}
-            {'{support}'} {'{job}'} {'{greeting}'} {'{hype}'} {'{voice}'} {'{closer}'}. WhatsApp and email, and Worker and
+            Sent on login, signup, account approval, account rejection, and when a job is completed. Use {'{name}'} {'{role}'} {'{when}'}{' '}
+            {'{support}'} {'{job}'} {'{reason}'} {'{greeting}'} {'{hype}'} {'{voice}'} {'{closer}'}. WhatsApp and email, and Worker and
             Business, are separate. Deleting one brings back the built-in message.
           </p>
         </div>
