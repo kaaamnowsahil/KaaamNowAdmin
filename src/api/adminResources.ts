@@ -60,6 +60,12 @@ export function createRecord<T>(token: string, resource: string, body: object) {
   });
 }
 
+export function deleteRecord(token: string, resource: string, id: string) {
+  return apiRequest<void>(`${resourceUrl(resource)}/${encodeURIComponent(id)}`, token, {
+    method: 'DELETE',
+  });
+}
+
 export function updateRecord<T = unknown>(
   token: string,
   resource: string,

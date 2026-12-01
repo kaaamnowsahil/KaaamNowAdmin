@@ -20,6 +20,7 @@ import { WorkerDetailPage } from '@/pages/WorkerDetailPage';
 import { LookupManagementPage } from '@/pages/LookupManagementPage';
 import { ShiftFiltersPage } from '@/pages/ShiftFiltersPage';
 import { FaqManager } from '@/features/content/FaqManager';
+import { MessageManager } from '@/features/content/MessageManager';
 import { TermsManager } from '@/features/content/TermsManager';
 import { PromoBannersPage } from '@/pages/PromoBannersPage';
 import { MarketplacePage } from '@/pages/MarketplacePage';
@@ -43,6 +44,7 @@ const pageTitles: Record<AdminSection, string> = {
   promo: 'Promo banners',
   terms: 'Terms & Conditions',
   faqs: 'FAQ',
+  messages: 'Customer messages',
   marketplace: 'Marketplace rules',
   'account-deletion': 'Account deletion',
   'activity-log': 'Activity log',
@@ -205,6 +207,8 @@ export function AdminLayout({ accessToken, onSignOut }: AdminLayoutProps) {
             <TermsManager token={accessToken} onSessionExpired={onSignOut} />
           ) : section === 'faqs' ? (
             <FaqManager token={accessToken} onSessionExpired={onSignOut} />
+          ) : section === 'messages' ? (
+            <MessageManager token={accessToken} onSessionExpired={onSignOut} />
           ) : section === 'marketplace' ? (
             <MarketplacePage token={accessToken} onSessionExpired={onSignOut} />
           ) : section === 'activity-log' ? (

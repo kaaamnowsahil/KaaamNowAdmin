@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  Mail,
   Megaphone,
   Scale,
   Settings2,
@@ -52,6 +53,7 @@ const navigation: {
   { id: 'promo', label: 'Promo banners', icon: Megaphone },
   { id: 'terms', label: 'Terms & Conditions', icon: FileText },
   { id: 'faqs', label: 'FAQ', icon: CircleHelp },
+  { id: 'messages', label: 'Customer messages', icon: Mail },
   { id: 'marketplace', label: 'Marketplace rules', icon: Scale },
   { id: 'account-deletion', label: 'Account deletion', icon: ShieldAlert },
 ];

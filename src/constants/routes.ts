@@ -14,6 +14,7 @@ export type AdminSection =
   | 'promo'
   | 'terms'
   | 'faqs'
+  | 'messages'
   | 'marketplace'
   | 'account-deletion'
   | 'activity-log'
@@ -46,6 +47,7 @@ export const ROUTES = {
   promo: '/promo-banners',
   terms: '/terms',
   faqs: '/faqs',
+  messages: '/messages',
   marketplace: '/marketplace',
   activityLog: '/activity-log',
   help: '/help',
@@ -67,6 +69,7 @@ export const SECTION_ROUTES: Record<AdminSection, string> = {
   promo: ROUTES.promo,
   terms: ROUTES.terms,
   faqs: ROUTES.faqs,
+  messages: ROUTES.messages,
   marketplace: ROUTES.marketplace,
   'account-deletion': ROUTES.accountDeletion,
   'activity-log': ROUTES.activityLog,
@@ -90,6 +93,7 @@ export const ROUTE_SECTIONS: Record<string, AdminSection> = {
   [ROUTES.promo]: 'promo',
   [ROUTES.terms]: 'terms',
   [ROUTES.faqs]: 'faqs',
+  [ROUTES.messages]: 'messages',
   '/terms-faq': 'terms',
   [ROUTES.marketplace]: 'marketplace',
   [ROUTES.accountDeletion]: 'account-deletion',
