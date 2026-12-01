@@ -17,14 +17,18 @@ function AppRoutes() {
   useEffect(() => {
     window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
     let active = true;
+    let attempts = 0;
     const resume = () => {
       void restoreAdminSession().then(result => {
         if (!active) return;
-        if (result === 'retry') {
+        if (result === 'retry' && attempts < 2) {
+          attempts += 1;
           window.setTimeout(resume, 2000);
           return;
         }
         setSignedIn(result === 'in');
+      }).catch(() => {
+        if (active) setSignedIn(false);
       });
     };
     resume();

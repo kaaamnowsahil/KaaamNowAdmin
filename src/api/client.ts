@@ -143,7 +143,10 @@ export function refreshAdminSession() {
     return epoch === sessionEpoch && signedIn;
   }).catch((error: unknown) => {
     const status = error instanceof ApiError ? error.status : undefined;
-    if (epoch === sessionEpoch && status === 401) adminSession = 'out';
+    const unreachable = error instanceof ApiError
+      && status === undefined
+      && error.message.startsWith('Unable to reach');
+    if (epoch === sessionEpoch && !unreachable) adminSession = 'out';
     return false;
   }).finally(() => {
     refreshInFlight = null;
