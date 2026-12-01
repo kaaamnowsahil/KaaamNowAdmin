@@ -19,7 +19,9 @@ import { SupportPage } from '@/pages/SupportPage';
 import { WorkerDetailPage } from '@/pages/WorkerDetailPage';
 import { LookupManagementPage } from '@/pages/LookupManagementPage';
 import { ShiftFiltersPage } from '@/pages/ShiftFiltersPage';
-import { ContentPage } from '@/pages/ContentPage';
+import { FaqManager } from '@/features/content/FaqManager';
+import { TermsManager } from '@/features/content/TermsManager';
+import { PromoBannersPage } from '@/pages/PromoBannersPage';
 import { MarketplacePage } from '@/pages/MarketplacePage';
 import { ActivityLogPage } from '@/pages/ActivityLogPage';
 import { SettingsPage } from '@/pages/SettingsPage';
@@ -38,7 +40,9 @@ const pageTitles: Record<AdminSection, string> = {
   'work-categories': 'Work categories',
   'business-types': 'Business / work types',
   'shift-filters': 'Shift filters',
-  content: 'Terms & Conditions / FAQ',
+  promo: 'Promo banners',
+  terms: 'Terms & Conditions',
+  faqs: 'FAQ',
   marketplace: 'Marketplace rules',
   'account-deletion': 'Account deletion',
   'activity-log': 'Activity log',
@@ -195,8 +199,12 @@ export function AdminLayout({ accessToken, onSignOut }: AdminLayoutProps) {
             />
           ) : section === 'shift-filters' ? (
             <ShiftFiltersPage token={accessToken} onSessionExpired={onSignOut} />
-          ) : section === 'content' ? (
-            <ContentPage token={accessToken} onSessionExpired={onSignOut} />
+          ) : section === 'promo' ? (
+            <PromoBannersPage token={accessToken} onSessionExpired={onSignOut} />
+          ) : section === 'terms' ? (
+            <TermsManager token={accessToken} onSessionExpired={onSignOut} />
+          ) : section === 'faqs' ? (
+            <FaqManager token={accessToken} onSessionExpired={onSignOut} />
           ) : section === 'marketplace' ? (
             <MarketplacePage token={accessToken} onSessionExpired={onSignOut} />
           ) : section === 'activity-log' ? (

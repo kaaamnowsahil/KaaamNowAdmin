@@ -46,7 +46,8 @@ describe('listRecentRecords', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0]?.url.searchParams.get('sort')).toBe('-created_at');
     expect(calls[1]?.url.searchParams.get('offset')).toBe('200');
-    expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBe('Bearer tok');
+    expect((calls[0]?.init.headers as Record<string, string>)['X-Auth-Mode']).toBe('cookie');
+    expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
   it('caps loaded rows but keeps the real total', async () => {

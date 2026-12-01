@@ -72,6 +72,7 @@ type ManagementPageProps = {
     type: 'worker' | 'business',
     profileId: string,
     status: 'verified' | 'rejected',
+    note?: string | null,
   ) => void;
   busyDirectoryId?: string;
   busyVerificationDecision?: 'verified' | 'rejected' | '';
@@ -102,7 +103,7 @@ const sectionMeta: Record<AdminSection, { title: string; description: string; la
   shifts: { title: 'Shifts', description: 'Monitor live requests and scheduled work across the city.', label: 'ALL SHIFTS', action: 'Export shifts', columns: ['Shift', 'Business', 'Schedule', 'Workers', 'Pay rate', 'Status'] },
   payments: { title: 'Payments', description: 'Track business charges, platform fees and transaction status.', label: 'TRANSACTION LEDGER', action: 'Export ledger', columns: ['Transaction', 'Business', 'Date', 'Method', 'Amount', 'Status'] },
   payouts: { title: 'Payouts', description: 'Worker withdrawals. For manual payouts, open a request, pay the worker by UPI or bank, then upload the screenshot and mark it paid.', label: 'PAYOUT QUEUE', action: 'Export payouts', columns: ['Worker', 'Method', 'Requested', 'Amount', 'Status'] },
-  approvals: { title: 'Approvals', description: 'Review and verify pending worker and business profiles.', label: 'REVIEW QUEUE', action: 'Export queue', columns: ['Applicant', 'Profile type', 'Phone', 'Location', 'Status'] },
+  approvals: { title: 'Approvals', description: 'Review and verify pending worker and business profiles.', label: 'REVIEW QUEUE', action: 'Export queue', columns: ['Applicant', 'Profile type', 'Phone', 'Location', 'Rejection note', 'Status'] },
   support: { title: 'Support', description: 'Track critical issues raised by workers and businesses across the platform.', label: 'SUPPORT TICKETS', action: 'Export tickets', columns: ['Subject', 'Raised by', 'Topic', 'Priority', 'Status'] },
 };
 
@@ -153,6 +154,13 @@ export function ManagementPage({
   const setStatusFilter = onStatusFilterChange ?? setLocalStatus;
   const [attributeFilter, setAttributeFilter] = useState('All categories');
   const [page, setPage] = useState(0);
+  const [rejectTarget, setRejectTarget] = useState<{
+    type: 'worker' | 'business';
+    id: string;
+    name: string;
+  } | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState('');
   useEffect(() => {
     setLocalStatus(ALL_STATUSES);
     setAttributeFilter('All categories');
@@ -214,6 +222,7 @@ export function ManagementPage({
 
   const metrics = getSectionMetrics(section, rows);
   const isDirectory = section === 'workers' || section === 'businesses';
+  const rowOpensDetails = isDirectory || section === 'approvals';
   const selectRow = (row: Row) => {
     onSelect({
       title: row.title,
@@ -304,11 +313,11 @@ export function ManagementPage({
               {pageRows.map(row => (
                 <tr
                   key={row.id}
-                  className={isDirectory ? 'clickable-row' : undefined}
-                  tabIndex={isDirectory ? 0 : undefined}
-                  aria-label={isDirectory ? formatText('View {{name}} details', { name: row.title }) : undefined}
-                  onClick={isDirectory ? () => selectRow(row) : undefined}
-                  onKeyDown={isDirectory ? event => {
+                  className={rowOpensDetails ? 'clickable-row' : undefined}
+                  tabIndex={rowOpensDetails ? 0 : undefined}
+                  aria-label={rowOpensDetails ? formatText('View {{name}} details', { name: row.title }) : undefined}
+                  onClick={rowOpensDetails ? () => selectRow(row) : undefined}
+                  onKeyDown={rowOpensDetails ? event => {
                     if (event.target !== event.currentTarget) return;
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
@@ -351,17 +360,23 @@ export function ManagementPage({
                     </div>
                   </td>
                   {!isDirectory ? <td>
-                    {section === 'approvals' && matchesStatus(row.status, 'pending') ? (
-                      <div className="approval-row-actions">
-                        <button className="icon-button row-view" aria-label={formatText('View {{name}}', { name: row.title })} onClick={() => onSelect({ title: row.title, subtitle: row.id, details: row.details, type: row.detailType, payout: row.payout, imageUrl: row.imageUrl })}><Eye size={16} /></button>
+                    {section === 'approvals' && (matchesStatus(row.status, 'pending') || matchesStatus(row.status, 'rejected')) ? (
+                      <div className="approval-row-actions" onClick={event => event.stopPropagation()}>
                         {onVerifyProfile && row.verificationType ? (
                           <>
                             <button className="approval-action approve-action" disabled={busyDirectoryId === row.id} aria-label={formatText('Verify {{name}}', { name: row.title })} onClick={() => row.verificationType && onVerifyProfile(row.verificationType, row.id, 'verified')}>
                               {busyDirectoryId === row.id && busyVerificationDecision === 'verified' ? <LoadingIndicator label="Verifying…" className="loading-indicator-compact" /> : <Check size={15} />}
                             </button>
-                            <button className="approval-action reject-action" disabled={busyDirectoryId === row.id} aria-label={formatText('Reject {{name}}', { name: row.title })} onClick={() => row.verificationType && onVerifyProfile(row.verificationType, row.id, 'rejected')}>
-                              {busyDirectoryId === row.id && busyVerificationDecision === 'rejected' ? <LoadingIndicator label="Rejecting…" className="loading-indicator-compact" /> : <X size={15} />}
-                            </button>
+                            {matchesStatus(row.status, 'pending') ? (
+                              <button className="approval-action reject-action" disabled={busyDirectoryId === row.id} aria-label={formatText('Reject {{name}}', { name: row.title })} onClick={() => {
+                                if (!row.verificationType) return;
+                                setRejectTarget({ type: row.verificationType, id: row.id, name: row.title });
+                                setRejectReason('');
+                                setRejectError('');
+                              }}>
+                                {busyDirectoryId === row.id && busyVerificationDecision === 'rejected' ? <LoadingIndicator label="Rejecting…" className="loading-indicator-compact" /> : <X size={15} />}
+                              </button>
+                            ) : null}
                           </>
                         ) : null}
                       </div>
@@ -399,12 +414,57 @@ export function ManagementPage({
         <div className="table-footnote"><span>{formatText('Showing the newest {{loaded}} of {{total}} records. Use the generic admin export for the full table.', { loaded: rows.length, total: serverTotal })}</span></div>
       ) : null}
 
-      {section === 'approvals' && pendingApprovals.length === 0 ? (
+      {section === 'approvals' && approvals.length === 0 ? (
         <div className="all-reviewed"><Check size={16} /> {'All verification requests have been reviewed.'}</div>
       ) : null}
 
       {section === 'support' && supportTickets.filter(ticket => ticket.status !== 'closed').length === 0 ? (
         <div className="all-reviewed"><Check size={16} /> {'All support tickets have been resolved.'}</div>
+      ) : null}
+
+      {rejectTarget ? (
+        <div className="auth-dialog-backdrop" role="presentation">
+          <form
+            className="auth-dialog"
+            onSubmit={event => {
+              event.preventDefault();
+              const reason = rejectReason.trim();
+              if (reason.length < 5) {
+                setRejectError('Write at least 5 characters. The worker or business will see this.');
+                return;
+              }
+              setRejectError('');
+              void onVerifyProfile?.(rejectTarget.type, rejectTarget.id, 'rejected', reason);
+              setRejectTarget(null);
+            }}
+          >
+            <p className="eyebrow">REJECTION REASON</p>
+            <h2>Why is {rejectTarget.name} rejected?</h2>
+            <p>This reason is shown on their home screen.</p>
+            <label className="hold-form" htmlFor="profile-reject-reason">
+              Reason
+              <textarea
+                id="profile-reject-reason"
+                maxLength={500}
+                onChange={event => {
+                  setRejectReason(event.target.value);
+                  setRejectError('');
+                }}
+                required
+                value={rejectReason}
+              />
+            </label>
+            {rejectError ? <p role="alert">{rejectError}</p> : null}
+            <div className="auth-dialog-actions">
+              <button className="secondary-button" onClick={() => setRejectTarget(null)} type="button">
+                Cancel
+              </button>
+              <button className="primary-button" type="submit">
+                Reject profile
+              </button>
+            </div>
+          </form>
+        </div>
       ) : null}
     </div>
   );
@@ -711,6 +771,7 @@ function getRows(
       titleCase(approval.subject),
       approval.phone,
       approval.area,
+      approval.details.find(item => item.label === 'Rejection note')?.value ?? '—',
     ],
     status: titleCase(approval.status),
     statusTone: statusTone(approval.status),

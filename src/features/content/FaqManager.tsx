@@ -153,6 +153,53 @@ export function FaqManager({ token, onSessionExpired }: FaqManagerProps) {
       {error ? <div className="inline-error" role="alert">{error}</div> : null}
       {notice ? <div className="inline-notice" role="status">{notice}</div> : null}
 
+      {loading ? (
+        <AppLoader label="Loading FAQs…" />
+      ) : visible.length === 0 ? (
+        <p className="content-empty">No FAQs yet.</p>
+      ) : (
+        <ul className="content-list">
+          {visible.map(faq => (
+            <li className={faq.is_active ? '' : 'content-list-inactive'} key={faq.id}>
+              <div>
+                <span className="content-tag">{AUDIENCE_LABELS[faq.audience]}</span>
+                {!faq.is_active ? <span className="content-tag">Inactive</span> : null}
+                <strong>{faq.question}</strong>
+                <p>{faq.answer}</p>
+              </div>
+              <div className="content-list-actions">
+                <button
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => toggleActive(faq)}
+                  type="button"
+                >
+                  {faq.is_active ? 'Hide' : 'Show'}
+                </button>
+                <button
+                  aria-label="Edit FAQ"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => startEdit(faq)}
+                  type="button"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  aria-label="Delete FAQ"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => remove(faq)}
+                  type="button"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <form className="content-form" onSubmit={submit}>
         <label>
           Audience
@@ -223,53 +270,6 @@ export function FaqManager({ token, onSessionExpired }: FaqManagerProps) {
           </button>
         </div>
       </form>
-
-      {loading ? (
-        <AppLoader label="Loading FAQs…" />
-      ) : visible.length === 0 ? (
-        <p className="content-empty">No FAQs yet.</p>
-      ) : (
-        <ul className="content-list">
-          {visible.map(faq => (
-            <li className={faq.is_active ? '' : 'content-list-inactive'} key={faq.id}>
-              <div>
-                <span className="content-tag">{AUDIENCE_LABELS[faq.audience]}</span>
-                {!faq.is_active ? <span className="content-tag">Inactive</span> : null}
-                <strong>{faq.question}</strong>
-                <p>{faq.answer}</p>
-              </div>
-              <div className="content-list-actions">
-                <button
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => toggleActive(faq)}
-                  type="button"
-                >
-                  {faq.is_active ? 'Hide' : 'Show'}
-                </button>
-                <button
-                  aria-label="Edit FAQ"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => startEdit(faq)}
-                  type="button"
-                >
-                  <Pencil size={14} />
-                </button>
-                <button
-                  aria-label="Delete FAQ"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => remove(faq)}
-                  type="button"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

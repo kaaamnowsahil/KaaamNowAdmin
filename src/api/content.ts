@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiRequest, getApiBaseUrl } from './client';
 
 export type ContentAudience = 'worker' | 'business' | 'all';
 
@@ -31,8 +31,73 @@ export type Terms = {
 
 export type TermsInput = Pick<Terms, 'title' | 'body_markdown' | 'effective_date'>;
 
+export type BannerAudience = 'landing' | 'worker' | 'business';
+
+export type PromoBanner = {
+  id: string;
+  surface: BannerAudience;
+  title: string;
+  message: string;
+  link_url: string | null;
+  image_url: string | null;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PromoBannerInput = Pick<
+  PromoBanner,
+  'surface' | 'title' | 'message' | 'link_url' | 'image_url' | 'is_active' | 'sort_order'
+>;
+
+const BANNERS_URL = '/api/v1/admin/banners';
 const FAQS_URL = '/api/v1/admin/faqs';
 const TERMS_URL = '/api/v1/admin/terms';
+
+export function getBanners(token: string): Promise<PromoBanner[]> {
+  return apiRequest<PromoBanner[]>(BANNERS_URL, token);
+}
+
+/** Stored upload path, served from the API (`/media/banners/...` or a full blob URL). */
+export function bannerImageSrc(path: string | null | undefined) {
+  if (!path) return '';
+  if (/^https?:\/\//.test(path)) return path;
+  const base = getApiBaseUrl();
+  return base ? `${base}${path.startsWith('/') ? path : `/${path}`}` : path;
+}
+
+export async function uploadBannerImage(token: string, file: File): Promise<string> {
+  const body = new FormData();
+  body.append('file', file);
+  const uploaded = await apiRequest<{ image_url: string }>(`${BANNERS_URL}/image`, token, {
+    method: 'POST',
+    body,
+  });
+  return uploaded.image_url;
+}
+
+export function createBanner(token: string, input: PromoBannerInput): Promise<PromoBanner> {
+  return apiRequest<PromoBanner>(BANNERS_URL, token, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateBanner(
+  token: string,
+  id: string,
+  input: PromoBannerInput,
+): Promise<PromoBanner> {
+  return apiRequest<PromoBanner>(`${BANNERS_URL}/${encodeURIComponent(id)}`, token, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteBanner(token: string, id: string): Promise<void> {
+  await apiRequest<void>(`${BANNERS_URL}/${encodeURIComponent(id)}`, token, { method: 'DELETE' });
+}
 
 export function getFaqs(token: string): Promise<Faq[]> {
   return apiRequest<Faq[]>(`${FAQS_URL}?include_inactive=true`, token);

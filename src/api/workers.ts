@@ -30,7 +30,7 @@ type VerificationQueue = {
 
 type VerificationDecision = {
   status: KycStatus;
-  note?: string;
+  note?: string | null;
 };
 
 const VERIFICATION_STATUSES: KycStatus[] = ['pending', 'verified', 'rejected'];
@@ -96,13 +96,14 @@ export async function verifyWorker(
   token: string,
   workerId: string,
   status: KycStatus,
+  note?: string | null,
 ): Promise<WorkerProfileResponse> {
   return apiRequest<WorkerProfileResponse>(
     `/api/v1/admin/workers/${encodeURIComponent(workerId)}/verification`,
     token,
     {
       method: 'POST',
-      body: JSON.stringify({ status } satisfies VerificationDecision),
+      body: JSON.stringify({ status, note: note ?? null } satisfies VerificationDecision),
     },
   );
 }

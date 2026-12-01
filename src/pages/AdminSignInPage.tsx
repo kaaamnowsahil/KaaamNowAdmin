@@ -1,10 +1,12 @@
 import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
+import { createPortal } from 'react-dom';
 
+import { BrandName } from '@/components/BrandName';
 import { LoadingIndicator } from '@/components/LoadingIndicator';
 import { useAdminSignIn } from '@/features/auth/useAdminSignIn';
 
 type AdminSignInPageProps = {
-  onSignedIn: (token: string) => void;
+  onSignedIn: () => void;
 };
 
 export function AdminSignInPage({ onSignedIn }: AdminSignInPageProps) {
@@ -14,7 +16,10 @@ export function AdminSignInPage({ onSignedIn }: AdminSignInPageProps) {
     error,
     getApiBaseUrl,
     handleSubmit,
+    keepOtherDevice,
+    otherDeviceOpen,
     password,
+    replaceOtherDevice,
     setEmail,
     setPassword,
     setShowPassword,
@@ -27,7 +32,9 @@ export function AdminSignInPage({ onSignedIn }: AdminSignInPageProps) {
         <div className="auth-brand-panel">
           <div className="auth-brand-lockup">
             <span className="auth-brand-mark">K</span>
-            <span>KaaamNow <small>ADMIN</small></span>
+            <span>
+              <BrandName /> <small>ADMIN</small>
+            </span>
           </div>
           <div className="auth-brand-message">
             <span className="auth-brand-kicker"><ShieldCheck size={15} /> ADMINISTRATOR ACCESS</span>
@@ -49,7 +56,7 @@ export function AdminSignInPage({ onSignedIn }: AdminSignInPageProps) {
           </div>
 
           {!getApiBaseUrl() ? (
-            <div className="inline-error" role="alert">VITE_API_BASE_URL is not configured.</div>
+            <div className="inline-error" role="alert">KAAAMNOW_API_BASE_URL is not configured.</div>
           ) : null}
 
           <form onSubmit={handleSubmit} className="auth-form">
@@ -106,6 +113,30 @@ export function AdminSignInPage({ onSignedIn }: AdminSignInPageProps) {
           <p className="auth-footer">Authorized administrator access only</p>
         </div>
       </section>
+      {otherDeviceOpen
+        ? createPortal(
+        <div className="auth-dialog-backdrop">
+          <section
+            aria-labelledby="other-device-title"
+            aria-modal="true"
+            className="auth-dialog"
+            role="alertdialog"
+          >
+            <p className="eyebrow">ANOTHER DEVICE</p>
+            <h2 id="other-device-title">This account is already signed in</h2>
+            <p>It is open on another device. Sign in here and sign that device out?</p>
+            <div className="auth-dialog-actions">
+              <button className="secondary-button" disabled={busy} onClick={keepOtherDevice} type="button">
+                Keep the other device
+              </button>
+              <button className="primary-button" disabled={busy} onClick={replaceOtherDevice} type="button">
+                {busy ? 'Signing in…' : 'Sign in here'}
+              </button>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      ) : null}
     </main>
   );
 }

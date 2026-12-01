@@ -76,32 +76,23 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
       setWorkers(nextWorkers);
       setBusinesses(nextBusinesses);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 401) {
-        onSessionExpired();
-      } else {
-        const message = cause instanceof Error ? cause.message : 'Could not load marketplace profiles.';
-        setWorkers([]);
-        setBusinesses([]);
-        setWorkersError(message);
-        setBusinessesError(message);
-      }
+      const message = cause instanceof Error ? cause.message : 'Could not load marketplace profiles.';
+      setWorkers([]);
+      setBusinesses([]);
+      setWorkersError(message);
+      setBusinessesError(message);
     } finally {
       setWorkersLoading(false);
       setBusinessesLoading(false);
     }
-  }, [accessToken, onSessionExpired]);
+  }, [accessToken]);
 
   const loadRecords = useCallback(async () => {
     setRecordsLoading(true);
     setRecordsError('');
     setMetricsError('');
-    const failureMessage = (cause: unknown, fallback: string) => {
-      if (cause instanceof ApiError && cause.status === 401) {
-        onSessionExpired();
-        return '';
-      }
-      return cause instanceof Error ? cause.message : fallback;
-    };
+    const failureMessage = (cause: unknown, fallback: string) =>
+      cause instanceof Error ? cause.message : fallback;
     const [loaded, overview] = await Promise.allSettled([
       loadMarketplaceRecords(accessToken),
       getMetricsOverview(accessToken),
@@ -121,7 +112,7 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
       setMetricsError(failureMessage(overview.reason, 'Could not load dashboard metrics.'));
     }
     setRecordsLoading(false);
-  }, [accessToken, onSessionExpired]);
+  }, [accessToken]);
 
   const shifts = useMemo(
     () => (records ? mapShifts(records.shifts, records.assignments, businesses) : []),
@@ -142,7 +133,7 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
 
   const pendingApprovals = useMemo<AdminVerificationRequest[]>(() => [
     ...workers
-      .filter(worker => worker.verificationStatus === 'pending')
+      .filter(worker => worker.verificationStatus === 'pending' || worker.verificationStatus === 'rejected')
       .map(worker => ({
         id: worker.id,
         subject: 'worker' as const,
@@ -161,11 +152,11 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
           { label: 'Availability', value: worker.isAvailable ? 'Online' : 'Offline' },
           { label: 'Rating', value: worker.ratingCount ? `${worker.rating.toFixed(1)} (${worker.ratingCount})` : 'No reviews' },
           { label: 'Completed shifts', value: String(worker.completedShifts) },
-          { label: 'Verification note', value: worker.verificationNote ?? 'None' },
+          { label: worker.verificationStatus === 'rejected' ? 'Rejection note' : 'Verification note', value: worker.verificationNote ?? 'None' },
         ],
       })),
     ...businesses
-      .filter(business => business.verificationStatus === 'pending')
+      .filter(business => business.verificationStatus === 'pending' || business.verificationStatus === 'rejected')
       .map(business => ({
         id: business.id,
         subject: 'business' as const,
@@ -184,10 +175,10 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
           { label: 'Address', value: business.address },
           { label: 'Account status', value: business.isActive ? 'Active' : 'Suspended' },
           { label: 'Rating', value: business.ratingCount ? `${business.rating.toFixed(1)} (${business.ratingCount})` : 'No reviews' },
-          { label: 'Verification note', value: business.verificationNote ?? 'None' },
+          { label: business.verificationStatus === 'rejected' ? 'Rejection note' : 'Verification note', value: business.verificationNote ?? 'None' },
         ],
       })),
-  ], [businesses, workers]);
+  ].sort((left, right) => Number(left.status !== 'pending') - Number(right.status !== 'pending')), [businesses, workers]);
 
   useEffect(() => {
     void loadDirectory();
@@ -197,24 +188,43 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
     void loadRecords();
   }, [loadRecords]);
 
+  useEffect(() => {
+    if (!workersError.includes('Unable to reach the server')) return undefined;
+    const timer = window.setTimeout(() => {
+      void loadDirectory();
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [loadDirectory, workersError]);
+
+  useEffect(() => {
+    if (!recordsError.includes('Unable to reach the server') && !metricsError.includes('Unable to reach the server')) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      void loadRecords();
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [loadRecords, metricsError, recordsError]);
+
   const verifyProfile = useCallback(async (
     type: 'worker' | 'business',
     profileId: string,
     status: 'verified' | 'rejected',
+    note?: string | null,
   ) => {
     setBusyDirectoryId(profileId);
     setBusyVerificationDecision(status);
     setDirectoryActionError('');
     try {
       if (type === 'worker') {
-        const profile = await verifyWorker(accessToken, profileId, status);
+        const profile = await verifyWorker(accessToken, profileId, status, note);
         setWorkers(current => current.map(worker =>
           worker.id === profile.id
             ? mapWorkerProfile(profile, worker.isActive)
             : worker,
         ));
       } else {
-        const profile = await verifyBusiness(accessToken, profileId, status);
+        const profile = await verifyBusiness(accessToken, profileId, status, note);
         setBusinesses(current => current.map(business =>
           business.id === profile.id
             ? mapBusinessProfile(profile, business.isActive)
@@ -305,6 +315,7 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
 
   return {
     approvalRows: pendingApprovals,
+    pendingApprovals: pendingApprovals.filter(item => item.status === 'pending').length,
     businesses,
     businessesError,
     directoryActionError,
@@ -313,7 +324,6 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
     busyVerificationDecision,
     resetSelection,
     paymentRows,
-    pendingApprovals: pendingApprovals.length,
     payoutRows,
     resolveTicket,
     busyTicketId,

@@ -1,4 +1,5 @@
 import { ApiError, apiRequest, getApiBaseUrl } from './client';
+import { apiEncryptionEnabled, readApiJson } from './payloadCrypto';
 
 export type TransferStatus =
   | 'not_eligible'
@@ -207,18 +208,23 @@ export const resolveReconciliation = (token: string, id: string) =>
 
 /** Downloads the CSV with the admin's bearer token (a plain link would not send it). */
 export async function downloadRouteCsv(token: string, kind: ExportKind, status = '') {
+  void token;
   const base = getApiBaseUrl();
-  if (!base) throw new ApiError('VITE_API_BASE_URL is not configured.');
+  if (!base) throw new ApiError('KAAAMNOW_API_BASE_URL is not configured.');
   let response: Response;
   try {
     response = await fetch(`${base}${BASE}/export${listQuery({ kind, status })}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
+      headers: {
+        'X-Auth-Mode': 'cookie',
+        ...(apiEncryptionEnabled() ? { 'X-Encrypted': 'true' } : {}),
+      },
     });
   } catch {
     throw new ApiError('Unable to reach the server. Check your connection and try again.');
   }
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { message?: string } | null;
+    const body = (await readApiJson(response).catch(() => null)) as { message?: string } | null;
     throw new ApiError(body?.message ?? `Export failed (${response.status}).`, response.status);
   }
   const url = URL.createObjectURL(await response.blob());

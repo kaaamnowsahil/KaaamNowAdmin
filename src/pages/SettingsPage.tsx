@@ -1,4 +1,4 @@
-import { Clock, KeyRound, LogOut, Server, ShieldCheck } from 'lucide-react';
+import { KeyRound, LogOut, Server, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { getApiBaseUrl } from '@/api/client';
@@ -10,35 +10,6 @@ type SettingsPageProps = {
   onSignOut: () => void;
 };
 
-type TokenClaims = {
-  sub?: string;
-  exp?: number;
-  iat?: number;
-  role?: string;
-  roles?: string[];
-};
-
-function decodeClaims(token: string): TokenClaims {
-  try {
-    const payload = token.split('.')[1] ?? '';
-    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '='))) as TokenClaims;
-  } catch {
-    return {};
-  }
-}
-
-function formatEpoch(seconds?: number) {
-  if (!seconds) return '—';
-  return new Date(seconds * 1000).toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 function SettingRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="settings-row">
@@ -48,11 +19,7 @@ function SettingRow({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-export function SettingsPage({ accessToken, onSignOut }: SettingsPageProps) {
-  const claims = decodeClaims(accessToken);
-  const roles = claims.roles ?? (claims.role ? [claims.role] : []);
-  const expired = claims.exp ? claims.exp * 1000 < Date.now() : false;
-
+export function SettingsPage({ onSignOut }: SettingsPageProps) {
   return (
     <div className="page-stack">
       <section className="page-title-row">
@@ -71,15 +38,12 @@ export function SettingsPage({ accessToken, onSignOut }: SettingsPageProps) {
         <section className="panel settings-card">
           <div className="settings-card-heading">
             <span className="settings-icon"><ShieldCheck size={16} /></span>
-            <div><h2>Admin session</h2><p>Signed in with a server-verified admin token.</p></div>
+            <div><h2>Admin session</h2><p>Signed in with a secure browser cookie.</p></div>
           </div>
           <SettingRow label="Status">
-            <StatusBadge tone={expired ? 'danger' : 'success'}>{expired ? 'Expired' : 'Active'}</StatusBadge>
+            <StatusBadge tone="success">Active</StatusBadge>
           </SettingRow>
-          <SettingRow label="Admin ID"><code>{claims.sub ?? '—'}</code></SettingRow>
-          <SettingRow label="Roles">{roles.length ? roles.join(', ') : 'Admin'}</SettingRow>
-          <SettingRow label="Signed in">{formatEpoch(claims.iat)}</SettingRow>
-          <SettingRow label="Session expires">{formatEpoch(claims.exp)}</SettingRow>
+          <SettingRow label="Sign-in">HttpOnly cookie</SettingRow>
         </section>
 
         <section className="panel settings-card">
@@ -99,11 +63,10 @@ export function SettingsPage({ accessToken, onSignOut }: SettingsPageProps) {
         <section className="panel settings-card">
           <div className="settings-card-heading">
             <span className="settings-icon"><KeyRound size={16} /></span>
-            <div><h2>Security</h2><p>Sessions are stored for this browser tab only.</p></div>
+            <div><h2>Security</h2><p>The admin token stays in an HttpOnly cookie.</p></div>
           </div>
           <p className="settings-note">
-            <Clock size={13} />
-            Closing this tab or signing out removes the admin token from this browser.
+            The page cannot read the token. Signing out clears the cookie. Another sign-in asks before logging the other device out.
           </p>
           <button className="button button-secondary settings-signout" onClick={onSignOut} type="button">
             <LogOut size={15} />

@@ -29,7 +29,7 @@ type VerificationQueue = {
 
 type VerificationDecision = {
   status: BusinessVerificationStatus;
-  note?: string;
+  note?: string | null;
 };
 
 const VERIFICATION_STATUSES: BusinessVerificationStatus[] = [
@@ -99,13 +99,14 @@ export async function verifyBusiness(
   token: string,
   businessId: string,
   status: BusinessVerificationStatus,
+  note?: string | null,
 ): Promise<BusinessProfileResponse> {
   return apiRequest<BusinessProfileResponse>(
     `/api/v1/admin/businesses/${encodeURIComponent(businessId)}/verification`,
     token,
     {
       method: 'POST',
-      body: JSON.stringify({ status } satisfies VerificationDecision),
+      body: JSON.stringify({ status, note: note ?? null } satisfies VerificationDecision),
     },
   );
 }

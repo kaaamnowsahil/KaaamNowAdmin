@@ -11,7 +11,9 @@ export type AdminSection =
   | 'work-categories'
   | 'business-types'
   | 'shift-filters'
-  | 'content'
+  | 'promo'
+  | 'terms'
+  | 'faqs'
   | 'marketplace'
   | 'account-deletion'
   | 'activity-log'
@@ -41,7 +43,9 @@ export const ROUTES = {
   workCategories: '/work-categories',
   businessTypes: '/business-types',
   shiftFilters: '/shift-filters',
-  content: '/terms-faq',
+  promo: '/promo-banners',
+  terms: '/terms',
+  faqs: '/faqs',
   marketplace: '/marketplace',
   activityLog: '/activity-log',
   help: '/help',
@@ -60,7 +64,9 @@ export const SECTION_ROUTES: Record<AdminSection, string> = {
   'work-categories': ROUTES.workCategories,
   'business-types': ROUTES.businessTypes,
   'shift-filters': ROUTES.shiftFilters,
-  content: ROUTES.content,
+  promo: ROUTES.promo,
+  terms: ROUTES.terms,
+  faqs: ROUTES.faqs,
   marketplace: ROUTES.marketplace,
   'account-deletion': ROUTES.accountDeletion,
   'activity-log': ROUTES.activityLog,
@@ -81,7 +87,10 @@ export const ROUTE_SECTIONS: Record<string, AdminSection> = {
   [ROUTES.workCategories]: 'work-categories',
   [ROUTES.businessTypes]: 'business-types',
   [ROUTES.shiftFilters]: 'shift-filters',
-  [ROUTES.content]: 'content',
+  [ROUTES.promo]: 'promo',
+  [ROUTES.terms]: 'terms',
+  [ROUTES.faqs]: 'faqs',
+  '/terms-faq': 'terms',
   [ROUTES.marketplace]: 'marketplace',
   [ROUTES.accountDeletion]: 'account-deletion',
   [ROUTES.activityLog]: 'activity-log',

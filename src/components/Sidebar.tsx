@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  Megaphone,
   Scale,
   Settings2,
   SlidersHorizontal,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-import { BRAND } from '@/constants/brand';
+import { BrandName } from '@/components/BrandName';
 import type { AdminSection } from '@/constants/routes';
 
 type SidebarProps = {
@@ -48,7 +49,9 @@ const navigation: {
   { id: 'work-categories', label: 'Work categories', icon: ListChecks },
   { id: 'business-types', label: 'Business / work types', icon: Boxes },
   { id: 'shift-filters', label: 'Shift filters', icon: SlidersHorizontal },
-  { id: 'content', label: 'Terms & Conditions / FAQ', icon: FileText },
+  { id: 'promo', label: 'Promo banners', icon: Megaphone },
+  { id: 'terms', label: 'Terms & Conditions', icon: FileText },
+  { id: 'faqs', label: 'FAQ', icon: CircleHelp },
   { id: 'marketplace', label: 'Marketplace rules', icon: Scale },
   { id: 'account-deletion', label: 'Account deletion', icon: ShieldAlert },
 ];
@@ -72,7 +75,9 @@ export function Sidebar({
             <span>K</span>
           </div>
           <div className="brand-copy">
-            <strong>{BRAND.NAME}</strong>
+            <strong>
+              <BrandName />
+            </strong>
             <span>{'ADMIN CONSOLE'}</span>
           </div>
           <button className="sidebar-collapse" aria-label={'Collapse sidebar'}>

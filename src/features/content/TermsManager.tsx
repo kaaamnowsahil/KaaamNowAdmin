@@ -1,4 +1,4 @@
-import { Save, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
 import { ApiError } from '@/api/client';
@@ -34,6 +34,7 @@ export function TermsManager({ token, onSessionExpired }: TermsManagerProps) {
   const [audience, setAudience] = useState<ContentAudience>('all');
   const [draft, setDraft] = useState<TermsInput>(() => emptyTerms(copy.title));
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -95,6 +96,7 @@ export function TermsManager({ token, onSessionExpired }: TermsManagerProps) {
     void run(async () => {
       const saved = await saveTerms(token, audience, draft);
       setPages(existing => [...existing.filter(page => page.audience !== audience), saved]);
+      setEditing(false);
       setNotice(`${copy.title} saved.`);
     }, `Could not save ${copy.title}.`);
   };
@@ -104,8 +106,20 @@ export function TermsManager({ token, onSessionExpired }: TermsManagerProps) {
     void run(async () => {
       await deleteTerms(token, audience);
       setPages(existing => existing.filter(page => page.audience !== audience));
+      setEditing(false);
       setNotice(`${copy.title} deleted.`);
     }, `Could not delete ${copy.title}.`);
+  };
+
+  const saved = [...pages].sort((left, right) => left.audience.localeCompare(right.audience));
+  const unused = AUDIENCES.filter(option => !pages.some(page => page.audience === option));
+  const nextAudience = unused[0];
+
+  const openTerms = (next: ContentAudience) => {
+    setAudience(next);
+    setEditing(true);
+    setError('');
+    setNotice('');
   };
 
   return (
@@ -114,22 +128,15 @@ export function TermsManager({ token, onSessionExpired }: TermsManagerProps) {
         <div>
           <h2>{copy.title}</h2>
           <p>
-            Markdown body. Start each section with <code>## Heading</code>. Audience-specific terms
-            override “Everyone”.
+            One page for everyone, workers, or businesses. A specific page overrides “Everyone”.
           </p>
         </div>
-        <select
-          className="button button-select"
-          onChange={event => setAudience(event.target.value as ContentAudience)}
-          value={audience}
-        >
-          {AUDIENCES.map(option => (
-            <option key={option} value={option}>
-              {AUDIENCE_LABELS[option]}
-              {pages.some(page => page.audience === option) ? '' : ' (not set)'}
-            </option>
-          ))}
-        </select>
+        {nextAudience && !editing ? (
+          <button className="button button-primary" onClick={() => openTerms(nextAudience)} type="button">
+            <Plus size={14} />
+            Add terms
+          </button>
+        ) : null}
       </div>
 
       {error ? <div className="inline-error" role="alert">{error}</div> : null}
@@ -137,8 +144,52 @@ export function TermsManager({ token, onSessionExpired }: TermsManagerProps) {
 
       {loading ? (
         <AppLoader label={`Loading ${copy.title}…`} />
+      ) : saved.length === 0 ? (
+        <p className="content-empty">No terms yet.</p>
       ) : (
+        <ul className="content-list">
+          {saved.map(page => (
+            <li className="content-terms-item" key={page.id}>
+              <div className="content-list-row">
+                <div>
+                  <span className="content-tag">{AUDIENCE_LABELS[page.audience]}</span>
+                  <strong>{page.title}</strong>
+                  <p>Effective {page.effective_date}</p>
+                </div>
+                <div className="content-list-actions">
+                  <button
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() => openTerms(page.audience)}
+                    type="button"
+                  >
+                    <Pencil size={14} />
+                    Edit
+                  </button>
+                </div>
+              </div>
+              <div className="content-terms-body">{page.body_markdown}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {editing ? (
         <form className="content-form" onSubmit={submit}>
+          <label>
+            Audience
+            <select
+              disabled={Boolean(current)}
+              onChange={event => setAudience(event.target.value as ContentAudience)}
+              value={audience}
+            >
+              {(current ? [audience] : unused).map(option => (
+                <option key={option} value={option}>
+                  {AUDIENCE_LABELS[option]}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Title
             <input
@@ -168,6 +219,14 @@ export function TermsManager({ token, onSessionExpired }: TermsManagerProps) {
             />
           </label>
           <div className="content-form-actions">
+            <button
+              className="button button-secondary"
+              disabled={busy}
+              onClick={() => setEditing(false)}
+              type="button"
+            >
+              Cancel
+            </button>
             {current ? (
               <button
                 className="button button-secondary"
@@ -185,7 +244,7 @@ export function TermsManager({ token, onSessionExpired }: TermsManagerProps) {
             </button>
           </div>
         </form>
-      )}
+      ) : null}
     </section>
   );
 }
