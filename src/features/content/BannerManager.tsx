@@ -30,14 +30,22 @@ const EMPTY: PromoBannerInput = {
   sort_order: 0,
 };
 
-const AUDIENCES: { value: BannerAudience; label: string }[] = [
-  { value: 'worker', label: 'Workers — website and phone app' },
-  { value: 'business', label: 'Businesses — website and phone app' },
-  { value: 'landing', label: 'Landing page' },
+const AUDIENCES: { value: BannerAudience; label: string; size: string }[] = [
+  { value: 'worker', label: 'Workers — website and phone app', size: '1200 × 240 px' },
+  { value: 'business', label: 'Businesses — website and phone app', size: '1200 × 240 px' },
+  { value: 'landing', label: 'Landing page', size: '1680 × 260 px' },
 ];
 
+function audienceOf(audience: BannerAudience) {
+  return AUDIENCES.find(item => item.value === audience);
+}
+
 function audienceLabel(audience: BannerAudience) {
-  return AUDIENCES.find(item => item.value === audience)?.label ?? audience;
+  return audienceOf(audience)?.label ?? audience;
+}
+
+function audienceSize(audience: BannerAudience) {
+  return audienceOf(audience)?.size ?? '';
 }
 
 export function BannerManager({ token, onSessionExpired }: BannerManagerProps) {
@@ -163,7 +171,7 @@ export function BannerManager({ token, onSessionExpired }: BannerManagerProps) {
         <div>
           <h2>Carousel slides</h2>
           <p>
-            Add as many slides as you need — two, three, five, or more. They rotate in one carousel on the website and the phone app. An image is optional; a title and message are enough.
+            Add as many slides as you need — two, three, five, or more. They rotate in one carousel on the website and the phone app. An image is optional; a title and message are enough. The picture is shown full width: 80px tall for workers and businesses, 260px tall on the landing page. Landing slides rotate in one carousel.
           </p>
         </div>
       </div>
@@ -180,6 +188,7 @@ export function BannerManager({ token, onSessionExpired }: BannerManagerProps) {
               <option key={audience.value} value={audience.value}>{audience.label}</option>
             ))}
           </select>
+          <span className="field-hint">Image size for this one: {audienceSize(draft.surface)}. It is shown full width and {draft.surface === 'landing' ? '260px' : '80px'} tall.</span>
         </label>
         <label>
           Order
@@ -216,7 +225,7 @@ export function BannerManager({ token, onSessionExpired }: BannerManagerProps) {
             onChange={event => void onImages(event)}
             type="file"
           />
-          <span className="field-hint">Each image becomes its own slide. Pick several at once.</span>
+          <span className="field-hint">Each image becomes its own slide. Pick several at once. Use {audienceSize(draft.surface)} for {audienceLabel(draft.surface)}.</span>
         </label>
         {draft.image_url ? (
           <div className="content-form-wide">
@@ -256,7 +265,7 @@ export function BannerManager({ token, onSessionExpired }: BannerManagerProps) {
             <div>
               {banner.image_url ? <img alt="" className="content-banner-thumb" src={bannerImageSrc(banner.image_url)} /> : null}
               <strong>{banner.title}</strong>
-              <p>{audienceLabel(banner.surface)} · {banner.is_active ? 'shown' : 'hidden'} · {banner.message}</p>
+              <p>{audienceLabel(banner.surface)} · {audienceSize(banner.surface)} · {banner.is_active ? 'shown' : 'hidden'} · {banner.message}</p>
             </div>
             <div className="content-list-actions">
               <button
