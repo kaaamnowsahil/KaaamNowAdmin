@@ -53,6 +53,32 @@ export function releaseAdminAccount(
   );
 }
 
+export function suspendAdminAccount(
+  token: string,
+  userId: string,
+  role: 'worker' | 'business',
+  reason: string,
+): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>(
+    `/api/v1/admin/accounts/${encodeURIComponent(userId)}/suspend`,
+    token,
+    { method: 'POST', body: JSON.stringify({ role, reason }) },
+  );
+}
+
+export function reactivateAdminAccount(
+  token: string,
+  userId: string,
+  role: 'worker' | 'business',
+  reason: string,
+): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>(
+    `/api/v1/admin/accounts/${encodeURIComponent(userId)}/reactivate`,
+    token,
+    { method: 'POST', body: JSON.stringify({ role, reason }) },
+  );
+}
+
 export function deleteAdminAccount(
   token: string,
   userId: string,

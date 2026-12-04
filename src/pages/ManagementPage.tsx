@@ -93,6 +93,8 @@ type Row = {
   secondaryStatuses?: { label: string; tone: Row['statusTone'] }[];
   /** Directory columns that replace the single Status cell. */
   statusColumns?: { label: string; tone: Row['statusTone'] }[];
+  /** Work categories or business types. The category filter uses only these. */
+  categories?: string[];
   verificationType?: 'worker' | 'business';
   details: DetailItem[];
   detailType: SelectedRecord['type'];
@@ -159,13 +161,14 @@ export function ManagementPage({
   const setStatusFilter = onStatusFilterChange ?? setLocalStatus;
   const [attributeFilter, setAttributeFilter] = useState('All categories');
   const [page, setPage] = useState(0);
-  const [rejectTarget, setRejectTarget] = useState<{
+  const [decisionTarget, setDecisionTarget] = useState<{
     type: 'worker' | 'business';
     id: string;
     name: string;
+    status: 'verified' | 'rejected';
   } | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
-  const [rejectError, setRejectError] = useState('');
+  const [decisionNote, setDecisionNote] = useState('');
+  const [decisionError, setDecisionError] = useState('');
   useEffect(() => {
     setLocalStatus(ALL_STATUSES);
     setAttributeFilter('All categories');
@@ -203,9 +206,7 @@ export function ManagementPage({
         Boolean(row.secondaryStatuses?.some(item => matchesStatus(item.label, statusFilter))))
       &&
       (attributeFilter === 'All categories' ||
-        row.cells.some(
-          cell => normalizeStatus(cell) === normalizeStatus(attributeFilter),
-        ))
+        Boolean(row.categories?.some(category => normalizeStatus(category) === normalizeStatus(attributeFilter))))
     );
   });
   const pageCount = Math.max(1, Math.ceil(matchingRows.length / PAGE_SIZE));
@@ -213,9 +214,10 @@ export function ManagementPage({
   const pageStart = currentPage * PAGE_SIZE;
   const pageRows = matchingRows.slice(pageStart, pageStart + PAGE_SIZE);
   const pendingApprovals = approvals.filter(approval => approval.status === 'pending');
-  const filterOptions = [...new Set(rows.flatMap(row => row.cells))]
-    .filter(value => value.length > 0)
+  const categoryOptions = [...new Set(rows.flatMap(row => row.categories ?? []))]
+    .filter(value => value.trim().length > 0 && value !== '—')
     .sort((left, right) => left.localeCompare(right));
+  const statusOptions = statusChoices(section, rows);
 
   const exportRows = (rowsToExport: Row[]) => {
     downloadCsv(
@@ -291,17 +293,19 @@ export function ManagementPage({
             <label className="filter-select">
               <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label={'Filter by status'}>
                 <option value={ALL_STATUSES}>{'All statuses'}</option>
-                {[...new Set([...rows.map(row => row.status), ...(statusFilter === ALL_STATUSES ? [] : [statusFilter])])].map(status => <option key={status} value={status}>{status}</option>)}
+                {statusOptions.map(status => <option key={status} value={status}>{status}</option>)}
               </select>
               <ChevronDown size={15} />
             </label>
+            {section === 'workers' || section === 'businesses' ? (
             <label className="filter-select">
-              <select value={attributeFilter} onChange={event => setAttributeFilter(event.target.value)} aria-label={'Filter by category or field'}>
-                <option value="All categories">{'All categories'}</option>
-                {filterOptions.map(value => <option key={value} value={value}>{value}</option>)}
+              <select value={categoryOptions.includes(attributeFilter) ? attributeFilter : 'All categories'} onChange={event => setAttributeFilter(event.target.value)} aria-label={section === 'workers' ? 'Filter by work category' : 'Filter by business type'}>
+                <option value="All categories">{section === 'workers' ? 'All work categories' : 'All business types'}</option>
+                {categoryOptions.map(value => <option key={value} value={value}>{value}</option>)}
               </select>
               <ChevronDown size={15} />
             </label>
+            ) : null}
             <button className="button button-secondary table-export" onClick={() => exportRows(matchingRows)}><ArrowDownToLine size={15} /> {'Export'}</button>
           </div>
         </div>
@@ -388,15 +392,20 @@ export function ManagementPage({
                       <div className="approval-row-actions" onClick={event => event.stopPropagation()}>
                         {onVerifyProfile && row.verificationType ? (
                           <>
-                            <button className="approval-action approve-action" disabled={busyDirectoryId === row.id} aria-label={formatText('Verify {{name}}', { name: row.title })} onClick={() => row.verificationType && onVerifyProfile(row.verificationType, row.id, 'verified')}>
+                            <button className="approval-action approve-action" disabled={busyDirectoryId === row.id} aria-label={formatText('Verify {{name}}', { name: row.title })} onClick={() => {
+                              if (!row.verificationType) return;
+                              setDecisionTarget({ type: row.verificationType, id: row.id, name: row.title, status: 'verified' });
+                              setDecisionNote('');
+                              setDecisionError('');
+                            }}>
                               {busyDirectoryId === row.id && busyVerificationDecision === 'verified' ? <LoadingIndicator label="Verifying…" className="loading-indicator-compact" /> : <Check size={15} />}
                             </button>
                             {matchesStatus(row.status, 'pending') ? (
                               <button className="approval-action reject-action" disabled={busyDirectoryId === row.id} aria-label={formatText('Reject {{name}}', { name: row.title })} onClick={() => {
                                 if (!row.verificationType) return;
-                                setRejectTarget({ type: row.verificationType, id: row.id, name: row.title });
-                                setRejectReason('');
-                                setRejectError('');
+                                setDecisionTarget({ type: row.verificationType, id: row.id, name: row.title, status: 'rejected' });
+                                setDecisionNote('');
+                                setDecisionError('');
                               }}>
                                 {busyDirectoryId === row.id && busyVerificationDecision === 'rejected' ? <LoadingIndicator label="Rejecting…" className="loading-indicator-compact" /> : <X size={15} />}
                               </button>
@@ -442,45 +451,59 @@ export function ManagementPage({
         <div className="all-reviewed"><Check size={16} /> {'All support tickets have been resolved.'}</div>
       ) : null}
 
-      {rejectTarget ? (
+      {decisionTarget ? (
         <div className="auth-dialog-backdrop" role="presentation">
           <form
             className="auth-dialog"
             onSubmit={event => {
               event.preventDefault();
-              const reason = rejectReason.trim();
-              if (reason.length < 5) {
-                setRejectError('Write at least 5 characters. The worker or business will see this.');
+              const note = decisionNote.trim();
+              if (note.length < 5) {
+                setDecisionError(
+                  decisionTarget.status === 'rejected'
+                    ? 'Write at least 5 characters. The worker or business will see this.'
+                    : 'Write at least 5 characters for the release note.',
+                );
                 return;
               }
-              setRejectError('');
-              void onVerifyProfile?.(rejectTarget.type, rejectTarget.id, 'rejected', reason);
-              setRejectTarget(null);
+              setDecisionError('');
+              void onVerifyProfile?.(decisionTarget.type, decisionTarget.id, decisionTarget.status, note);
+              setDecisionTarget(null);
             }}
           >
-            <p className="eyebrow">REJECTION REASON</p>
-            <h2>Why is {rejectTarget.name} rejected?</h2>
-            <p>This reason is shown on their home screen.</p>
-            <label className="hold-form" htmlFor="profile-reject-reason">
-              Reason
+            {decisionTarget.status === 'rejected' ? (
+              <>
+                <p className="eyebrow">REJECTION REASON</p>
+                <h2>Why is {decisionTarget.name} rejected?</h2>
+                <p>This reason is shown on their home screen.</p>
+              </>
+            ) : (
+              <>
+                <p className="eyebrow">RELEASE NOTES</p>
+                <h2>Release notes for {decisionTarget.name}?</h2>
+                <p>This note is saved with the approval and shown in History.</p>
+              </>
+            )}
+            <label className="hold-form" htmlFor="profile-decision-note">
+              {decisionTarget.status === 'rejected' ? 'Reason' : 'Release note'}
               <textarea
-                id="profile-reject-reason"
+                id="profile-decision-note"
                 maxLength={500}
                 onChange={event => {
-                  setRejectReason(event.target.value);
-                  setRejectError('');
+                  setDecisionNote(event.target.value);
+                  setDecisionError('');
                 }}
                 required
-                value={rejectReason}
+                value={decisionNote}
               />
             </label>
-            {rejectError ? <p role="alert">{rejectError}</p> : null}
+            {decisionError ? <p role="alert">{decisionError}</p> : null}
             <div className="auth-dialog-actions">
-              <button className="secondary-button" onClick={() => setRejectTarget(null)} type="button">
+              <button className="secondary-button" onClick={() => setDecisionTarget(null)} type="button">
                 Cancel
               </button>
               <button className="primary-button" type="submit">
-                Reject profile
+                {decisionTarget.status === 'rejected' ? 'Reject profile' : 'Approve profile'}
               </button>
             </div>
           </form>
@@ -624,6 +647,7 @@ function getRows(
         { label: worker.isActive ? 'Active' : 'Suspended', tone: worker.isActive ? 'success' : 'danger' },
         { label: worker.isAvailable ? 'Online' : 'Offline', tone: worker.isAvailable ? 'blue' : 'neutral' },
       ],
+      categories: worker.categories.map(titleCase).filter(category => category.trim().length > 0),
       detailType: 'worker',
       details: [
         { label: 'Phone', value: worker.phone },
@@ -680,6 +704,10 @@ function getRows(
         { label: titleCase(business.verificationStatus), tone: statusTone(business.verificationStatus) },
         { label: business.isActive ? 'Active' : 'Suspended', tone: business.isActive ? 'success' : 'danger' },
       ],
+      categories: [...new Set([
+        ...(business.category ? [titleCase(business.category)] : []),
+        ...business.businessTypes.map(titleCase),
+      ].filter(category => category.trim().length > 0))],
       detailType: 'business',
       details: [
         { label: 'Owner', value: business.ownerName },
@@ -840,6 +868,20 @@ function getRows(
     verificationType: approval.subject,
     details: approval.details,
   }));
+}
+
+const DIRECTORY_STATUSES: Partial<Record<AdminSection, string[]>> = {
+  workers: ['Pending', 'Verified', 'Rejected', 'On hold', 'Fewer shifts', 'Active', 'Suspended', 'Online', 'Offline'],
+  businesses: ['Pending', 'Verified', 'Rejected', 'Active', 'Suspended'],
+};
+
+function statusChoices(section: AdminSection, rows: Row[]) {
+  const preset = DIRECTORY_STATUSES[section] ?? [];
+  const present = rows.flatMap(row => [
+    row.status,
+    ...(row.secondaryStatuses?.map(item => item.label) ?? []),
+  ]);
+  return [...new Set([...preset, ...present])].filter(status => status.trim().length > 0 && status !== '—');
 }
 
 function titleCase(value: string) {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { AccountHistory } from '@/features/marketplace/AccountHistory';
 import { WorkerHoldPanel } from '@/features/marketplace/WorkerHoldPanel';
 
 import type { SelectedRecord } from './ManagementPage';
@@ -12,7 +13,7 @@ type WorkerDetailPageProps = {
   onAccountAction: (
     userId: string,
     role: 'worker' | 'business',
-    action: 'hold' | 'delete' | 'release',
+    action: 'hold' | 'suspend' | 'reactivate' | 'release',
     reason: string,
   ) => Promise<boolean>;
   accountStatusBusy: boolean;
@@ -47,7 +48,10 @@ export function WorkerDetailPage({
       accountStatusBusy={accountStatusBusy}
     />
     {record.userId ? (
-      <WorkerHoldPanel key={holdTick} token={token} onSessionExpired={onSessionExpired} userId={record.userId} />
+      <AccountHistory key={`history-${holdTick}`} token={token} onSessionExpired={onSessionExpired} userId={record.userId} role="worker" />
+    ) : null}
+    {record.userId ? (
+      <WorkerHoldPanel token={token} onSessionExpired={onSessionExpired} userId={record.userId} onChanged={() => setHoldTick(current => current + 1)} />
     ) : null}
     </div>
   );

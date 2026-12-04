@@ -13,10 +13,11 @@ import { getMetricsOverview, type AdminMetricsOverview } from '@/api/metrics';
 import { setSupportTicketStatus } from '@/api/supportTickets';
 import { ALL_STATUSES } from '@/constants/quickFilters';
 import {
-  deleteAdminAccount,
+  reactivateAdminAccount,
   releaseAdminAccount,
   getAdminUserStatus,
   holdAdminAccount,
+  suspendAdminAccount,
   setAdminUserActive,
 } from '@/api/adminUsers';
 import {
@@ -296,7 +297,7 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
   const runAccountAction = useCallback(async (
     userId: string,
     role: 'worker' | 'business',
-    action: 'hold' | 'delete' | 'release',
+    action: 'hold' | 'suspend' | 'reactivate' | 'release',
     reason: string,
   ) => {
     setBusyDirectoryId(userId);
@@ -320,25 +321,27 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
           };
         });
         setToast('Account is on hold. The email was sent.');
-      } else if (action === 'delete') {
-        await deleteAdminAccount(accessToken, userId, role, reason);
+      } else if (action === 'suspend' || action === 'reactivate') {
+        const active = action === 'reactivate';
+        if (active) await reactivateAdminAccount(accessToken, userId, role, reason);
+        else await suspendAdminAccount(accessToken, userId, role, reason);
         setWorkers(current => current.map(worker =>
-          worker.userId === userId ? { ...worker, isActive: false } : worker,
+          worker.userId === userId ? { ...worker, isActive: active } : worker,
         ));
         setBusinesses(current => current.map(business =>
-          business.userId === userId ? { ...business, isActive: false } : business,
+          business.userId === userId ? { ...business, isActive: active } : business,
         ));
         setSelectedRecord(current => {
           if (!current || current.userId !== userId) return current;
           return {
             ...current,
-            accountIsActive: false,
+            accountIsActive: active,
             details: current.details.map(item =>
-              item.label === 'Account status' ? { ...item, value: 'Deleted' } : item,
+              item.label === 'Account status' ? { ...item, value: active ? 'Active' : 'Suspended' } : item,
             ),
           };
         });
-        setToast('Account deleted. The email was sent.');
+        setToast(active ? 'Account reactivated.' : 'Account suspended.');
       } else {
         await releaseAdminAccount(accessToken, userId, role);
         if (role === 'worker') {

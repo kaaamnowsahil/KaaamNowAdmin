@@ -8,14 +8,21 @@ export type QuickFilter = { label: string; status: string };
 const QUICK_FILTERS: Partial<Record<AdminSection, QuickFilter[]>> = {
   workers: [
     { label: 'Verification pending', status: 'Pending' },
-    { label: 'Rejected', status: 'Rejected' },
     { label: 'Verified', status: 'Verified' },
+    { label: 'Rejected', status: 'Rejected' },
     { label: 'On hold', status: 'On hold' },
+    { label: 'Fewer shifts', status: 'Fewer shifts' },
+    { label: 'Suspended', status: 'Suspended' },
+    { label: 'Active', status: 'Active' },
+    { label: 'Online', status: 'Online' },
+    { label: 'Offline', status: 'Offline' },
   ],
   businesses: [
     { label: 'Verification pending', status: 'Pending' },
-    { label: 'Rejected', status: 'Rejected' },
     { label: 'Verified', status: 'Verified' },
+    { label: 'Rejected', status: 'Rejected' },
+    { label: 'Suspended', status: 'Suspended' },
+    { label: 'Active', status: 'Active' },
   ],
   shifts: [
     { label: 'Finding workers', status: 'Searching' },

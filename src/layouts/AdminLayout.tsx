@@ -147,6 +147,8 @@ export function AdminLayout({ accessToken, onSignOut }: AdminLayoutProps) {
                 onToggleAccountStatus={dashboard.setUserSuspended}
                 onAccountAction={dashboard.runAccountAction}
                 accountStatusBusy={dashboard.busyDirectoryId === dashboard.selectedRecord.userId}
+                token={accessToken}
+                onSessionExpired={onSignOut}
               />
             ) : (
               <RecordDetailPage

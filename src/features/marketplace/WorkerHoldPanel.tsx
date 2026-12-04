@@ -8,7 +8,7 @@ import { getLatestAssignmentId, type WorkerRestrictions } from '@/api/workerReco
 import { formatDate, useAdminCall, type TabProps } from './shared';
 
 /** Account-hold status for one worker user, with the Unban override. */
-export function WorkerHoldPanel({ token, onSessionExpired, userId }: TabProps & { userId: string }) {
+export function WorkerHoldPanel({ token, onSessionExpired, userId, onChanged }: TabProps & { userId: string; onChanged?: () => void }) {
   const { busy, error, run } = useAdminCall(onSessionExpired);
   const [profile, setProfile] = useState<WorkerRestrictions | null>(null);
   const [reason, setReason] = useState('');
@@ -41,6 +41,7 @@ export function WorkerHoldPanel({ token, onSessionExpired, userId }: TabProps & 
     if (done) {
       setReason('');
       setNotice('Hold removed, active strikes cleared and the worker notified.');
+      onChanged?.();
       void load();
     }
   };

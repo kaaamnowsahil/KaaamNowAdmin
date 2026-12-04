@@ -16,7 +16,7 @@ type RecordDetailPageProps = {
   onAccountAction?: (
     userId: string,
     role: 'worker' | 'business',
-    action: 'hold' | 'delete' | 'release',
+    action: 'hold' | 'suspend' | 'reactivate' | 'release',
     reason: string,
   ) => Promise<boolean>;
   accountStatusBusy?: boolean;
@@ -37,7 +37,7 @@ export function RecordDetailPage({
   onSessionExpired,
   onRecordChanged,
 }: RecordDetailPageProps) {
-  const [action, setAction] = useState<'hold' | 'delete' | 'release' | null>(null);
+  const [action, setAction] = useState<'hold' | 'suspend' | 'reactivate' | null>(null);
   const [reason, setReason] = useState('');
   const reasonOk = reason.trim().length >= 5;
   const canAct = Boolean(
@@ -116,17 +116,14 @@ export function RecordDetailPage({
         <section className="panel account-actions">
           <div>
             <h2>Account actions</h2>
-            <p>Hold stops new work. Delete signs them out and blocks login. Both send an email with the reason you write.</p>
+            <p>Hold stops new work and emails them the reason. Suspend blocks sign-in. Both stay in the history.</p>
           </div>
           <div className="account-actions-buttons">
             <button className="secondary-button" disabled={accountStatusBusy} onClick={() => { setReason(''); setAction('hold'); }} type="button">
               Put on hold
             </button>
-            <button className="secondary-button" disabled={accountStatusBusy} onClick={() => void onAccountAction?.(record.userId!, record.type as 'worker' | 'business', 'release', '')} type="button">
-              Lift hold
-            </button>
-            <button className="reject-action" disabled={accountStatusBusy} onClick={() => { setReason(''); setAction('delete'); }} type="button">
-              Delete account
+            <button className="reject-action" disabled={accountStatusBusy} onClick={() => { setReason(''); setAction(record.accountIsActive === false ? 'reactivate' : 'suspend'); }} type="button">
+              {record.accountIsActive === false ? 'Reactivate account' : 'Suspend account'}
             </button>
           </div>
         </section>
@@ -135,11 +132,15 @@ export function RecordDetailPage({
       {action ? (
         <div className="auth-dialog-backdrop" role="presentation">
           <div className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="account-action-title">
-            <h2 id="account-action-title">{action === 'hold' ? 'Put this account on hold' : 'Delete this account'}</h2>
+            <h2 id="account-action-title">
+              {action === 'hold' ? 'Put this account on hold' : action === 'reactivate' ? 'Reactivate this account' : 'Suspend this account'}
+            </h2>
             <p>
               {action === 'hold'
-                ? 'They get an email with this reason and cannot take new work until the hold is lifted.'
-                : 'They get an email with this reason, their sessions end, and they cannot sign in.'}
+                ? 'They get an email with this reason and cannot take new work until the hold is lifted. The hold stays in the history.'
+                : action === 'reactivate'
+                  ? 'They can sign in again. This reason stays in the history.'
+                  : 'They cannot sign in until the account is reactivated. This reason stays in the history.'}
             </p>
             <label className="hold-form" htmlFor="account-action-reason">
               Reason
@@ -148,19 +149,19 @@ export function RecordDetailPage({
                 maxLength={500}
                 value={reason}
                 onChange={event => setReason(event.target.value)}
-                placeholder="Write why this account is being held or deleted"
+                placeholder="Write the reason. It stays in the history."
               />
             </label>
             {reason.trim().length > 0 && !reasonOk ? <p className="field-error">Write at least 5 characters.</p> : null}
             <div className="auth-dialog-actions">
               <button className="secondary-button" disabled={accountStatusBusy} onClick={() => setAction(null)} type="button">Cancel</button>
               <button
-                className={action === 'delete' ? 'reject-action' : 'primary-button'}
+                className={action === 'suspend' ? 'reject-action' : 'primary-button'}
                 disabled={accountStatusBusy || !reasonOk}
                 onClick={() => void submitAction()}
                 type="button"
               >
-                {accountStatusBusy ? 'Sending…' : action === 'hold' ? 'Hold and email' : 'Delete and email'}
+                {accountStatusBusy ? 'Saving…' : action === 'hold' ? 'Hold and email' : action === 'reactivate' ? 'Reactivate' : 'Suspend'}
               </button>
             </div>
           </div>
