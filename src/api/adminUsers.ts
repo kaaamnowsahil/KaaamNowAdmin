@@ -27,6 +27,45 @@ export async function getAdminUserStatus(token: string): Promise<Map<string, boo
   }
 }
 
+export function holdAdminAccount(
+  token: string,
+  userId: string,
+  role: 'worker' | 'business',
+  reason: string,
+): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>(
+    `/api/v1/admin/accounts/${encodeURIComponent(userId)}/hold`,
+    token,
+    { method: 'POST', body: JSON.stringify({ role, reason }) },
+  );
+}
+
+export function releaseAdminAccount(
+  token: string,
+  userId: string,
+  role: 'worker' | 'business',
+): Promise<{ ok: boolean }> {
+  const query = new URLSearchParams({ role });
+  return apiRequest<{ ok: boolean }>(
+    `/api/v1/admin/accounts/${encodeURIComponent(userId)}/release?${query.toString()}`,
+    token,
+    { method: 'POST' },
+  );
+}
+
+export function deleteAdminAccount(
+  token: string,
+  userId: string,
+  role: 'worker' | 'business',
+  reason: string,
+): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>(
+    `/api/v1/admin/accounts/${encodeURIComponent(userId)}/delete`,
+    token,
+    { method: 'POST', body: JSON.stringify({ role, reason }) },
+  );
+}
+
 export function setAdminUserActive(
   token: string,
   userId: string,

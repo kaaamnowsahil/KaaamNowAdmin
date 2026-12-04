@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { formatText } from '@/utils/text';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 
@@ -11,6 +13,12 @@ type RecordDetailPageProps = {
   description: string;
   onBack: () => void;
   onToggleAccountStatus?: (userId: string, suspended: boolean) => void;
+  onAccountAction?: (
+    userId: string,
+    role: 'worker' | 'business',
+    action: 'hold' | 'delete' | 'release',
+    reason: string,
+  ) => Promise<boolean>;
   accountStatusBusy?: boolean;
   token?: string;
   onSessionExpired?: () => void;
@@ -23,14 +31,33 @@ export function RecordDetailPage({
   description,
   onBack,
   onToggleAccountStatus,
+  onAccountAction,
   accountStatusBusy = false,
   token,
   onSessionExpired,
   onRecordChanged,
 }: RecordDetailPageProps) {
+  const [action, setAction] = useState<'hold' | 'delete' | 'release' | null>(null);
+  const [reason, setReason] = useState('');
+  const reasonOk = reason.trim().length >= 5;
+  const canAct = Boolean(
+    record.userId
+    && (record.type === 'worker' || record.type === 'business')
+    && onAccountAction,
+  );
+
   const toggleAccountStatus = () => {
     if (record.userId === undefined || record.accountIsActive === undefined) return;
     onToggleAccountStatus?.(record.userId, record.accountIsActive);
+  };
+
+  const submitAction = async () => {
+    if (!action || !record.userId || (record.type !== 'worker' && record.type !== 'business')) return;
+    const saved = await onAccountAction?.(record.userId, record.type, action, reason.trim());
+    if (saved) {
+      setAction(null);
+      setReason('');
+    }
   };
 
   return (
@@ -84,6 +111,61 @@ export function RecordDetailPage({
           </button>
         ) : null}
       </section>
+
+      {canAct ? (
+        <section className="panel account-actions">
+          <div>
+            <h2>Account actions</h2>
+            <p>Hold stops new work. Delete signs them out and blocks login. Both send an email with the reason you write.</p>
+          </div>
+          <div className="account-actions-buttons">
+            <button className="secondary-button" disabled={accountStatusBusy} onClick={() => { setReason(''); setAction('hold'); }} type="button">
+              Put on hold
+            </button>
+            <button className="secondary-button" disabled={accountStatusBusy} onClick={() => void onAccountAction?.(record.userId!, record.type as 'worker' | 'business', 'release', '')} type="button">
+              Lift hold
+            </button>
+            <button className="reject-action" disabled={accountStatusBusy} onClick={() => { setReason(''); setAction('delete'); }} type="button">
+              Delete account
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {action ? (
+        <div className="auth-dialog-backdrop" role="presentation">
+          <div className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="account-action-title">
+            <h2 id="account-action-title">{action === 'hold' ? 'Put this account on hold' : 'Delete this account'}</h2>
+            <p>
+              {action === 'hold'
+                ? 'They get an email with this reason and cannot take new work until the hold is lifted.'
+                : 'They get an email with this reason, their sessions end, and they cannot sign in.'}
+            </p>
+            <label className="hold-form" htmlFor="account-action-reason">
+              Reason
+              <textarea
+                id="account-action-reason"
+                maxLength={500}
+                value={reason}
+                onChange={event => setReason(event.target.value)}
+                placeholder="Write why this account is being held or deleted"
+              />
+            </label>
+            {reason.trim().length > 0 && !reasonOk ? <p className="field-error">Write at least 5 characters.</p> : null}
+            <div className="auth-dialog-actions">
+              <button className="secondary-button" disabled={accountStatusBusy} onClick={() => setAction(null)} type="button">Cancel</button>
+              <button
+                className={action === 'delete' ? 'reject-action' : 'primary-button'}
+                disabled={accountStatusBusy || !reasonOk}
+                onClick={() => void submitAction()}
+                type="button"
+              >
+                {accountStatusBusy ? 'Sending…' : action === 'hold' ? 'Hold and email' : 'Delete and email'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {record.payout && token && onSessionExpired ? (
         <ManualPayoutPanel

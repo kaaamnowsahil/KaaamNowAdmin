@@ -11,9 +11,13 @@ type WorkerProfileResponse = {
   phone: string;
   address_text: string;
   locality: string;
+  city?: string | null;
+  state?: string | null;
+  pin_code?: string | null;
   category_slugs: string[];
   verification_status: KycStatus;
   verification_note: string | null;
+  created_at?: string | null;
   verified_at: string | null;
   is_available: boolean;
   availability_changed_at: string | null;
@@ -48,12 +52,16 @@ function mapWorker(profile: WorkerProfileResponse): Worker {
     photoUrl: profile.photo_url,
     address: profile.address_text,
     locality: profile.locality,
+    city: profile.city ?? '',
+    state: profile.state ?? '',
+    pinCode: profile.pin_code ?? '',
     categories: profile.category_slugs,
     rating: profile.rating_avg,
     ratingCount: profile.rating_count,
     completedShifts: profile.completed_shift_count,
     verificationStatus: profile.verification_status,
     verificationNote: profile.verification_note,
+    joinedAt: profile.created_at ?? null,
     verifiedAt: profile.verified_at,
     isAvailable: profile.is_available,
     availabilityChangedAt: profile.availability_changed_at,

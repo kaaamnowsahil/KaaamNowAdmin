@@ -14,8 +14,12 @@ export type Business = {
   businessTypes: string[];
   address: string;
   locality: string;
+  city: string;
+  state: string;
+  pinCode: string;
   verificationStatus: BusinessVerificationStatus;
   verificationNote: string | null;
+  joinedAt: string | null;
   verifiedAt: string | null;
   rating: number;
   ratingCount: number;

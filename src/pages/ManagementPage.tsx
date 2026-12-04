@@ -4,7 +4,6 @@ import {
   Check,
   ChevronDown,
   Eye,
-  MoreHorizontal,
   Search,
   ShieldCheck,
   X,
@@ -27,6 +26,7 @@ import type {
 } from '@/types';
 import { downloadCsv } from '@/utils/csv';
 import { formatMinorRupees, initialsOf } from '@/utils/format';
+import { stateFromAddress } from '@/utils/indianState';
 
 export type AdminSection =
   | 'workers'
@@ -91,6 +91,8 @@ type Row = {
   status: string;
   statusTone: 'success' | 'warning' | 'danger' | 'neutral' | 'purple' | 'blue';
   secondaryStatuses?: { label: string; tone: Row['statusTone'] }[];
+  /** Directory columns that replace the single Status cell. */
+  statusColumns?: { label: string; tone: Row['statusTone'] }[];
   verificationType?: 'worker' | 'business';
   details: DetailItem[];
   detailType: SelectedRecord['type'];
@@ -98,8 +100,8 @@ type Row = {
 };
 
 const sectionMeta: Record<AdminSection, { title: string; description: string; label: string; action: string; columns: string[] }> = {
-  workers: { title: 'Workers', description: 'Manage worker profiles, verification and availability.', label: 'ALL WORKERS', action: 'Export workers', columns: ['Worker', 'Work category', 'Location', 'Rating', 'Completed shifts', 'Status'] },
-  businesses: { title: 'Businesses', description: 'Manage business profiles, verification and marketplace activity.', label: 'ALL BUSINESSES', action: 'Export businesses', columns: ['Business', 'Business type', 'Location', 'Rating', 'Reviews', 'Status'] },
+  workers: { title: 'Workers', description: 'Manage worker profiles, verification and availability.', label: 'ALL WORKERS', action: 'Export workers', columns: ['Worker', 'Mobile', 'Work category', 'Location', 'PIN', 'State', 'City', 'Joined', 'Approved', 'Rating', 'Completed shifts', 'Verification', 'Account', 'Availability'] },
+  businesses: { title: 'Businesses', description: 'Manage business profiles, verification and marketplace activity.', label: 'ALL BUSINESSES', action: 'Export businesses', columns: ['Business', 'Mobile', 'Business type', 'Location', 'PIN', 'State', 'City', 'Joined', 'Approved', 'Rating', 'Reviews', 'Verification', 'Account'] },
   shifts: { title: 'Shifts', description: 'Monitor live requests and scheduled work across the city.', label: 'ALL SHIFTS', action: 'Export shifts', columns: ['Shift', 'Business', 'Schedule', 'Workers', 'Pay rate', 'Status'] },
   payments: { title: 'Payments', description: 'Track business charges, platform fees and transaction status.', label: 'TRANSACTION LEDGER', action: 'Export ledger', columns: ['Transaction', 'Business', 'Date', 'Method', 'Amount', 'Status'] },
   payouts: { title: 'Payouts', description: 'Worker withdrawals. For manual payouts, open a request, pay the worker by UPI or bank, then upload the screenshot and mark it paid.', label: 'PAYOUT QUEUE', action: 'Export payouts', columns: ['Worker', 'Method', 'Requested', 'Amount', 'Status'] },
@@ -111,6 +113,9 @@ const PAGE_SIZE = 25;
 
 const dateLabel = (value: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
+
+const dateOrDash = (value: string | null, locale: string) =>
+  value ? dateLabel(value, locale) : '—';
 
 const statusTone = (status: string): Row['statusTone'] => {
   const normalized = normalizeStatus(status);
@@ -216,13 +221,19 @@ export function ManagementPage({
     downloadCsv(
       `kaaamnow-${section}`,
       [...meta.columns.map(column => column), 'Record ID'],
-      rowsToExport.map(row => [row.title, ...row.cells, row.status, row.id]),
+      rowsToExport.map(row => [
+        row.title,
+        ...row.cells,
+        ...(row.statusColumns?.map(item => item.label) ?? [row.status]),
+        row.id,
+      ]),
     );
   };
 
   const metrics = getSectionMetrics(section, rows);
   const isDirectory = section === 'workers' || section === 'businesses';
-  const rowOpensDetails = isDirectory || section === 'approvals';
+  const hasRowActions = section === 'approvals' || section === 'support';
+  const rowOpensDetails = isDirectory || hasRowActions || section === 'shifts' || section === 'payments' || section === 'payouts';
   const selectRow = (row: Row) => {
     onSelect({
       title: row.title,
@@ -295,18 +306,25 @@ export function ManagementPage({
           </div>
         </div>
         <div className="table-scroll">
-          <table className="admin-table">
+          <table className="admin-table directory-table">
             <thead>
               <tr>
-                {meta.columns.map((column, index) => (
+                {meta.columns.map((column, index) => {
+                  const flagCount = section === 'workers' ? 3 : section === 'businesses' ? 2 : 0;
+                  const isFlag = flagCount > 0 && index >= meta.columns.length - flagCount;
+                  return (
                   <th
                     key={column}
-                    className={isDirectory && index === meta.columns.length - 1 ? 'directory-status-heading' : undefined}
+                    className={[
+                      isDirectory && index === meta.columns.length - 1 ? 'directory-status-heading' : '',
+                      isFlag ? 'directory-flag' : '',
+                    ].filter(Boolean).join(' ') || undefined}
                   >
                     {column}
                   </th>
-                ))}
-                {!isDirectory ? <th><span className="sr-only">{'Actions'}</span></th> : null}
+                  );
+                })}
+                {hasRowActions ? <th><span className="sr-only">{'Actions'}</span></th> : null}
               </tr>
             </thead>
             <tbody>
@@ -332,12 +350,12 @@ export function ManagementPage({
                         imageUrl={row.imageUrl}
                         name={row.title}
                       />
-                      <span><strong>{row.title}</strong><small>{row.id} · {row.subtitle}</small></span>
+                      <span><strong>{row.title}</strong><small>{row.subtitle ? `${row.id} · ${row.subtitle}` : row.id}</small></span>
                     </div>
                   </td>
                   {row.cells.map((cell, index) => (
-                    <td key={`${row.id}-${index}`} className={index === 0 ? 'table-primary-cell' : ''}>
-                      {(section === 'workers' || section === 'businesses') && index === 0 ? (
+                    <td key={`${row.id}-${index}`} className={index === 0 && section !== 'workers' && section !== 'businesses' ? 'table-primary-cell' : ''}>
+                      {(section === 'workers' || section === 'businesses') && index === 1 ? (
                         <span
                           className="category-summary"
                           title={
@@ -351,6 +369,11 @@ export function ManagementPage({
                       ) : cell}
                     </td>
                   ))}
+                  {row.statusColumns?.length ? row.statusColumns.map(item => (
+                    <td key={`${row.id}-${item.label}`} className="directory-flag">
+                      <StatusBadge tone={item.tone}>{item.label}</StatusBadge>
+                    </td>
+                  )) : (
                   <td className={isDirectory ? 'directory-status-cell' : undefined}>
                     <div className="directory-statuses">
                       <StatusBadge tone={row.statusTone}>{row.status}</StatusBadge>
@@ -359,7 +382,8 @@ export function ManagementPage({
                       ))}
                     </div>
                   </td>
-                  {!isDirectory ? <td>
+                  )}
+                  {hasRowActions ? <td>
                     {section === 'approvals' && (matchesStatus(row.status, 'pending') || matchesStatus(row.status, 'rejected')) ? (
                       <div className="approval-row-actions" onClick={event => event.stopPropagation()}>
                         {onVerifyProfile && row.verificationType ? (
@@ -381,22 +405,18 @@ export function ManagementPage({
                         ) : null}
                       </div>
                     ) : section === 'support' && onResolveTicket && !matchesStatus(row.status, 'closed') ? (
-                      <div className="approval-row-actions">
-                        <button className="icon-button row-view" aria-label={formatText('View {{name}}', { name: row.title })} onClick={() => onSelect({ title: row.title, subtitle: row.id, details: row.details, type: row.detailType, payout: row.payout, imageUrl: row.imageUrl })}><Eye size={16} /></button>
+                      <div className="approval-row-actions" onClick={event => event.stopPropagation()}>
+                        <button className="icon-button row-view" aria-label={formatText('View {{name}}', { name: row.title })} onClick={() => selectRow(row)}><Eye size={16} /></button>
                         <button className="approval-action approve-action" disabled={Boolean(busyTicketId)} aria-label={formatText('Close ticket {{name}}', { name: row.title })} onClick={() => onResolveTicket(row.id)}>
                           {busyTicketId === row.id ? <LoadingIndicator label="Closing…" className="loading-indicator-compact" /> : <Check size={15} />}
                         </button>
                       </div>
-                    ) : (
-                      <div className="last-cell-actions">
-                        <button className="icon-button row-view" aria-label={formatText('View {{name}}', { name: row.title })} onClick={() => onSelect({ title: row.title, subtitle: row.id, details: row.details, type: row.detailType, payout: row.payout })}><MoreHorizontal size={17} /></button>
-                      </div>
-                    )}
+                    ) : null}
                   </td> : null}
                 </tr>
               ))}
               {matchingRows.length === 0 ? (
-                <tr><td colSpan={meta.columns.length + (isDirectory ? 0 : 1)}><div className="empty-table"><Search size={22} /><strong>{'No matching records'}</strong><span>{'Try another search or clear the selected status filter.'}</span></div></td></tr>
+                <tr><td colSpan={meta.columns.length + (hasRowActions ? 1 : 0)}><div className="empty-table"><Search size={22} /><strong>{'No matching records'}</strong><span>{'Try another search or clear the selected status filter.'}</span></div></td></tr>
               ) : null}
             </tbody>
           </table>
@@ -526,6 +546,15 @@ function getSectionMetrics(section: AdminSection, rows: Row[]): ManagementMetric
   }
 }
 
+function shown(value: string | null | undefined) {
+  const text = value?.trim();
+  return text || '—';
+}
+
+function shownState(place: { state: string; address: string; locality: string }) {
+  return place.state.trim() || stateFromAddress(place.address, place.locality);
+}
+
 function isFeedLimited(worker: Worker): boolean {
   return Boolean(worker.feedLimitedUntil && new Date(worker.feedLimitedUntil).getTime() > Date.now());
 }
@@ -562,12 +591,18 @@ function getRows(
       accountIsActive: worker.isActive,
       imageUrl: worker.photoUrl,
       title: worker.name,
-      subtitle: worker.phone.replace(/(\+91)\d{5}(\d{5})/, '$1 ••••• $2'),
+      subtitle: '',
       avatar: initialsOf(worker.name),
       avatarTone: index % 5,
       cells: [
+        worker.phone,
         categorySummary(worker.categories),
         worker.locality || worker.address,
+        shown(worker.pinCode),
+        shownState(worker),
+        shown(worker.city),
+        dateOrDash(worker.joinedAt, locale),
+        dateOrDash(worker.verifiedAt, locale),
         worker.ratingCount ? `★ ${worker.rating.toFixed(1)}` : '—',
         String(worker.completedShifts),
       ],
@@ -584,12 +619,23 @@ function getRows(
           tone: worker.isAvailable ? 'blue' : 'neutral',
         },
       ],
+      statusColumns: [
+        { label: titleCase(worker.verificationStatus), tone: statusTone(worker.verificationStatus) },
+        { label: worker.isActive ? 'Active' : 'Suspended', tone: worker.isActive ? 'success' : 'danger' },
+        { label: worker.isAvailable ? 'Online' : 'Offline', tone: worker.isAvailable ? 'blue' : 'neutral' },
+      ],
       detailType: 'worker',
       details: [
         { label: 'Phone', value: worker.phone },
         { label: 'Email', value: worker.email ?? 'Not provided' },
         { label: 'Age', value: worker.age === null ? 'Not provided' : String(worker.age) },
-        { label: 'Address', value: worker.address },
+        { label: 'PIN code', value: shown(worker.pinCode) },
+        { label: 'State', value: shownState(worker) },
+        { label: 'City', value: shown(worker.city) },
+        { label: 'Locality', value: shown(worker.locality) },
+        { label: 'Address', value: worker.address || '—' },
+        { label: 'Date of joining', value: dateOrDash(worker.joinedAt, locale) },
+        { label: 'Date of approval', value: dateOrDash(worker.verifiedAt, locale) },
         { label: 'Work categories', value: worker.categories.map(titleCase).join(', ') || 'Not provided' },
         { label: 'Verification status', value: titleCase(worker.verificationStatus) },
         { label: 'Account status', value: worker.isActive ? 'Active' : 'Suspended' },
@@ -598,7 +644,6 @@ function getRows(
         { label: 'Rating count', value: String(worker.ratingCount) },
         { label: 'Completed shifts', value: String(worker.completedShifts) },
         { label: 'Verification note', value: worker.verificationNote ?? 'None' },
-        { label: 'Verified at', value: worker.verifiedAt ? dateLabel(worker.verifiedAt, locale) : 'Not verified' },
       ],
     }));
   }
@@ -610,12 +655,18 @@ function getRows(
       accountIsActive: business.isActive,
       imageUrl: business.logoUrl,
       title: business.name,
-      subtitle: business.phone,
+      subtitle: '',
       avatar: initialsOf(business.name),
       avatarTone: index % 5,
       cells: [
+        business.phone,
         categorySummary(business.businessTypes),
         business.locality || business.address,
+        shown(business.pinCode),
+        shownState(business),
+        shown(business.city),
+        dateOrDash(business.joinedAt, locale),
+        dateOrDash(business.verifiedAt, locale),
         business.ratingCount ? `★ ${business.rating.toFixed(1)}` : '—',
         String(business.ratingCount),
       ],
@@ -625,6 +676,10 @@ function getRows(
         label: business.isActive ? 'Active' : 'Suspended',
         tone: business.isActive ? 'success' : 'danger',
       }],
+      statusColumns: [
+        { label: titleCase(business.verificationStatus), tone: statusTone(business.verificationStatus) },
+        { label: business.isActive ? 'Active' : 'Suspended', tone: business.isActive ? 'success' : 'danger' },
+      ],
       detailType: 'business',
       details: [
         { label: 'Owner', value: business.ownerName },
@@ -633,11 +688,16 @@ function getRows(
         { label: 'Email', value: business.email ?? 'Not provided' },
         { label: 'Business category', value: business.category ? titleCase(business.category) : 'Not provided' },
         { label: 'Business types', value: business.businessTypes.map(titleCase).join(', ') || 'Not provided' },
-        { label: 'Address', value: business.address },
+        { label: 'PIN code', value: shown(business.pinCode) },
+        { label: 'State', value: shownState(business) },
+        { label: 'City', value: shown(business.city) },
+        { label: 'Locality', value: shown(business.locality) },
+        { label: 'Address', value: business.address || '—' },
+        { label: 'Date of joining', value: dateOrDash(business.joinedAt, locale) },
+        { label: 'Date of approval', value: dateOrDash(business.verifiedAt, locale) },
         { label: 'Verification status', value: titleCase(business.verificationStatus) },
         { label: 'Account status', value: business.isActive ? 'Active' : 'Suspended' },
         { label: 'Verification note', value: business.verificationNote ?? 'None' },
-        { label: 'Verified at', value: business.verifiedAt ? dateLabel(business.verifiedAt, locale) : 'Not verified' },
         { label: 'Rating', value: business.ratingCount ? `${business.rating.toFixed(1)} (${business.ratingCount} reviews)` : 'No reviews' },
       ],
     }));
@@ -790,8 +850,5 @@ function titleCase(value: string) {
 }
 
 function categorySummary(categories: string[]) {
-  const names = categories.map(titleCase);
-  return names.length > 3
-    ? `${names.slice(0, 3).join(', ')}, …`
-    : names.join(', ');
+  return categories.map(titleCase).join(', ');
 }

@@ -257,11 +257,12 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
                     <td><StatusBadge tone={category.is_active ? 'success' : 'neutral'}>{category.is_active ? 'Active' : 'Inactive'}</StatusBadge></td>
                     <td>
                       {category.is_active ? (
-                        <>
-                          <button className="text-button" disabled={busyId === category.id} onClick={() => beginEdit(category)} type="button">
-                            <Pencil size={14} /> Edit
+                        <div className="row-icon-actions">
+                          <button aria-label={`Edit ${category.name}`} className="text-button" disabled={busyId === category.id} onClick={() => beginEdit(category)} type="button">
+                            <Pencil size={16} />
                           </button>
                           <button
+                            aria-label={`Delete ${category.name}`}
                             className="text-button danger-text"
                             disabled={busyId === category.id}
                             onClick={() => {
@@ -273,9 +274,9 @@ export function LookupManagementPage({ token, collection, onSessionExpired }: Lo
                           >
                             {busyId === category.id ? (
                               <LoadingIndicator label="Deleting…" className="loading-indicator-compact" />
-                            ) : <><Trash2 size={14} /> Delete</>}
+                            ) : <Trash2 size={16} />}
                           </button>
-                        </>
+                        </div>
                       ) : (
                         <button className="text-button" disabled={busyId === category.id} onClick={() => void restore(category)} type="button">
                           {busyId === category.id ? (

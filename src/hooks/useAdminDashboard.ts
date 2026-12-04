@@ -12,7 +12,13 @@ import { loadMarketplaceRecords, type MarketplaceTotals } from '@/api/marketplac
 import { getMetricsOverview, type AdminMetricsOverview } from '@/api/metrics';
 import { setSupportTicketStatus } from '@/api/supportTickets';
 import { ALL_STATUSES } from '@/constants/quickFilters';
-import { getAdminUserStatus, setAdminUserActive } from '@/api/adminUsers';
+import {
+  deleteAdminAccount,
+  releaseAdminAccount,
+  getAdminUserStatus,
+  holdAdminAccount,
+  setAdminUserActive,
+} from '@/api/adminUsers';
 import {
   getBusinesses,
   mapBusinessProfile,
@@ -146,7 +152,11 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
           { label: 'Phone', value: worker.phone },
           { label: 'Email', value: worker.email ?? 'Not provided' },
           { label: 'Age', value: worker.age === null ? 'Not provided' : String(worker.age) },
-          { label: 'Address', value: worker.address },
+          { label: 'PIN code', value: worker.pinCode.trim() || '—' },
+          { label: 'State', value: worker.state.trim() || '—' },
+          { label: 'City', value: worker.city.trim() || '—' },
+          { label: 'Locality', value: worker.locality.trim() || '—' },
+          { label: 'Address', value: worker.address || '—' },
           { label: 'Work categories', value: worker.categories.join(', ') || 'Not provided' },
           { label: 'Account status', value: worker.isActive ? 'Active' : 'Suspended' },
           { label: 'Availability', value: worker.isAvailable ? 'Online' : 'Offline' },
@@ -172,7 +182,11 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
           { label: 'Email', value: business.email ?? 'Not provided' },
           { label: 'Business category', value: business.category ?? 'Not provided' },
           { label: 'Business types', value: business.businessTypes.join(', ') || 'Not provided' },
-          { label: 'Address', value: business.address },
+          { label: 'PIN code', value: business.pinCode.trim() || '—' },
+          { label: 'State', value: business.state.trim() || '—' },
+          { label: 'City', value: business.city.trim() || '—' },
+          { label: 'Locality', value: business.locality.trim() || '—' },
+          { label: 'Address', value: business.address || '—' },
           { label: 'Account status', value: business.isActive ? 'Active' : 'Suspended' },
           { label: 'Rating', value: business.ratingCount ? `${business.rating.toFixed(1)} (${business.ratingCount})` : 'No reviews' },
           { label: business.verificationStatus === 'rejected' ? 'Rejection note' : 'Verification note', value: business.verificationNote ?? 'None' },
@@ -279,6 +293,84 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
     }
   }, [accessToken, onSessionExpired]);
 
+  const runAccountAction = useCallback(async (
+    userId: string,
+    role: 'worker' | 'business',
+    action: 'hold' | 'delete' | 'release',
+    reason: string,
+  ) => {
+    setBusyDirectoryId(userId);
+    setDirectoryActionError('');
+    try {
+      if (action === 'hold') {
+        await holdAdminAccount(accessToken, userId, role, reason);
+        if (role === 'worker') {
+          const heldAt = new Date().toISOString();
+          setWorkers(current => current.map(worker =>
+            worker.userId === userId ? { ...worker, bannedAt: worker.bannedAt || heldAt } : worker,
+          ));
+        }
+        setSelectedRecord(current => {
+          if (!current || current.userId !== userId) return current;
+          return {
+            ...current,
+            details: current.details.map(item =>
+              item.label === 'Account hold' ? { ...item, value: `On hold. ${reason}` } : item,
+            ),
+          };
+        });
+        setToast('Account is on hold. The email was sent.');
+      } else if (action === 'delete') {
+        await deleteAdminAccount(accessToken, userId, role, reason);
+        setWorkers(current => current.map(worker =>
+          worker.userId === userId ? { ...worker, isActive: false } : worker,
+        ));
+        setBusinesses(current => current.map(business =>
+          business.userId === userId ? { ...business, isActive: false } : business,
+        ));
+        setSelectedRecord(current => {
+          if (!current || current.userId !== userId) return current;
+          return {
+            ...current,
+            accountIsActive: false,
+            details: current.details.map(item =>
+              item.label === 'Account status' ? { ...item, value: 'Deleted' } : item,
+            ),
+          };
+        });
+        setToast('Account deleted. The email was sent.');
+      } else {
+        await releaseAdminAccount(accessToken, userId, role);
+        if (role === 'worker') {
+          setWorkers(current => current.map(worker =>
+            worker.userId === userId ? { ...worker, bannedAt: null } : worker,
+          ));
+        }
+        setSelectedRecord(current => {
+          if (!current || current.userId !== userId) return current;
+          return {
+            ...current,
+            details: current.details.map(item =>
+              item.label === 'Account hold' ? { ...item, value: 'Not on hold' } : item,
+            ),
+          };
+        });
+        setToast('Hold lifted.');
+      }
+      window.setTimeout(() => setToast(''), 3200);
+      return true;
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        onSessionExpired();
+      } else {
+        setDirectoryActionError(cause instanceof Error ? cause.message : 'Could not update the account.');
+      }
+      return false;
+    } finally {
+      setBusyDirectoryId('');
+    }
+  }, [accessToken, onSessionExpired]);
+
   const showToast = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(''), 3200);
@@ -352,6 +444,7 @@ export function useAdminDashboard(accessToken: string, onSessionExpired: () => v
     reloadBusinesses: loadDirectory,
     reloadDirectory: loadDirectory,
     setUserSuspended,
+    runAccountAction,
     shifts,
   };
 }

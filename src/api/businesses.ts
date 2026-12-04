@@ -10,8 +10,12 @@ type BusinessProfileResponse = {
   logo_url: string | null;
   address_text: string;
   locality: string;
+  city?: string | null;
+  state?: string | null;
+  pin_code?: string | null;
   verification_status: BusinessVerificationStatus;
   verification_note: string | null;
+  created_at?: string | null;
   verified_at: string | null;
   rating_avg: number;
   rating_count: number;
@@ -57,8 +61,12 @@ function mapBusiness(profile: BusinessProfileResponse): Business {
         : profile.business_type_slugs,
     address: profile.address_text,
     locality: profile.locality,
+    city: profile.city ?? '',
+    state: profile.state ?? '',
+    pinCode: profile.pin_code ?? '',
     verificationStatus: profile.verification_status,
     verificationNote: profile.verification_note,
+    joinedAt: profile.created_at ?? null,
     verifiedAt: profile.verified_at,
     rating: profile.rating_avg,
     ratingCount: profile.rating_count,

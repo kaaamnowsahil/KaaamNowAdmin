@@ -135,6 +135,7 @@ export function AdminLayout({ accessToken, onSignOut }: AdminLayoutProps) {
                 record={dashboard.selectedRecord}
                 onBack={() => dashboard.setSelectedRecord(null)}
                 onToggleAccountStatus={dashboard.setUserSuspended}
+                onAccountAction={dashboard.runAccountAction}
                 accountStatusBusy={dashboard.busyDirectoryId === dashboard.selectedRecord.userId}
                 token={accessToken}
                 onSessionExpired={onSignOut}
@@ -144,6 +145,7 @@ export function AdminLayout({ accessToken, onSignOut }: AdminLayoutProps) {
                 record={dashboard.selectedRecord}
                 onBack={() => dashboard.setSelectedRecord(null)}
                 onToggleAccountStatus={dashboard.setUserSuspended}
+                onAccountAction={dashboard.runAccountAction}
                 accountStatusBusy={dashboard.busyDirectoryId === dashboard.selectedRecord.userId}
               />
             ) : (
