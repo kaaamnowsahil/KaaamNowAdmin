@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 import { formatText } from '@/utils/text';
 import {
   ArrowDownLeft,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { countFor, type AdminMetricsOverview } from '@/api/metrics';
+import { DailyChart, ForecastChart } from '@/components/AreaChart';
 import { MetricCard } from '@/components/MetricCard';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -60,8 +63,32 @@ export function OverviewPage({
   const verifiedBusinesses = metrics ? countFor(metrics.businesses_by_verification, 'verified') : null;
   const understaffed = shiftsNeedingWorkers(shifts).length;
   const activity = recentActivity({ shifts, payments, payouts, supportTickets }, 5);
-  const shiftStatuses = [...(metrics?.shifts_by_status ?? [])].sort((a, b) => b.count - a.count);
-  const largestStatus = Math.max(1, ...shiftStatuses.map(item => item.count));
+  const monthly = metrics?.monthly ?? [];
+  const paymentSuccess = monthly.reduce((sum, item) => sum + (item.payments_succeeded ?? 0), 0);
+  const paymentCancelled = monthly.reduce((sum, item) => sum + (item.payments_cancelled ?? 0), 0);
+  const paymentPending = monthly.reduce((sum, item) => sum + (item.payments_pending ?? 0), 0);
+  const workCompleted = monthly.reduce((sum, item) => sum + (item.work_completed ?? 0), 0);
+  const workCancelled = monthly.reduce((sum, item) => sum + (item.cancellations ?? 0), 0);
+  const workPending = monthly.reduce((sum, item) => sum + (item.work_pending ?? 0), 0);
+  const ticketsOpen = monthly.reduce((sum, item) => sum + (item.tickets_open ?? 0), 0);
+  const ticketsProgress = monthly.reduce((sum, item) => sum + (item.tickets_in_progress ?? 0), 0);
+  const ticketsClosed = monthly.reduce((sum, item) => sum + (item.tickets_closed ?? 0), 0);
+  const daily = metrics?.daily ?? [];
+  const firstMonth = monthly[0]?.month ?? '';
+  const lastMonth = monthly[monthly.length - 1]?.month ?? '';
+  const [rangeFrom, setRangeFrom] = useState('');
+  const [rangeTo, setRangeTo] = useState('');
+  const selectedFrom = rangeFrom || firstMonth;
+  const selectedTo = rangeTo || lastMonth;
+  const cappedFrom = selectedFrom && selectedTo && selectedFrom < addMonths(selectedTo, -5) ? addMonths(selectedTo, -5) : selectedFrom;
+  const shiftsPosted = daily.filter(item => item.day.slice(0, 7) >= cappedFrom && item.day.slice(0, 7) <= selectedTo).reduce((sum, item) => sum + item.posted, 0);
+  const shiftsLive = daily.filter(item => item.day.slice(0, 7) >= cappedFrom && item.day.slice(0, 7) <= selectedTo).reduce((sum, item) => sum + item.live, 0);
+  useEffect(() => {
+    if (!firstMonth || !lastMonth || rangeFrom) return;
+    const start = addMonths(lastMonth, -5);
+    setRangeFrom(start < firstMonth ? firstMonth : start);
+    setRangeTo(lastMonth);
+  }, [firstMonth, lastMonth, rangeFrom]);
 
   const exportReport = () => {
     if (!metrics) return;
@@ -76,6 +103,10 @@ export function OverviewPage({
         ['Verified businesses', verifiedBusinesses ?? 0],
         ['Total shifts', metrics.shifts_total],
         ...metrics.shifts_by_status.map(item => [`Shifts ${item.key}`, item.count] as [string, number]),
+        ...monthly.flatMap(item => [
+          [`New workers ${item.month}`, item.workers] as [string, number],
+          [`Payments ${item.month} (INR)`, item.payments_minor / 100] as [string, number],
+        ]),
         ['Succeeded payments (INR)', metrics.payments_succeeded_minor / 100],
         ['Paid invoices (INR)', metrics.invoiced_paid_minor / 100],
         ['Platform fees on paid invoices (INR)', metrics.platform_fees_minor / 100],
@@ -123,51 +154,242 @@ export function OverviewPage({
         <MetricCard label="Succeeded payments" value={metrics ? formatMinorRupees(metrics.payments_succeeded_minor) : UNAVAILABLE} note="Razorpay-confirmed business charges" icon={CircleDollarSign} iconTone="tone-green" />
       </section>
 
-      <section className="overview-main-grid">
+      <section className="panel chart-group">
+        <div className="forecast-section-head">
+          <div>
+            <h2>Forecast</h2>
+            <p>Up to 6 months. Hover a point to see the number.</p>
+          </div>
+          <MonthRange
+            from={rangeFrom || firstMonth}
+            to={rangeTo || lastMonth}
+            onFrom={setRangeFrom}
+            onTo={setRangeTo}
+          />
+        </div>
+        <div className="forecast-board">
+          <ForecastPanel
+            title="Workers"
+            total={formatCount(monthly.reduce((sum, item) => sum + item.workers, 0))}
+            totalLabel="joined in 12 months"
+            color="#8a5ce9"
+            label="workers"
+            from={rangeFrom || firstMonth}
+            to={rangeTo || lastMonth}
+            points={monthly.map(item => ({ month: item.month, value: item.workers }))}
+            empty={metrics ? 'Monthly totals are not available yet.' : 'Monthly totals are unavailable.'}
+          />
+          <ForecastPanel
+            title="Businesses"
+            total={formatCount(monthly.reduce((sum, item) => sum + (item.businesses ?? 0), 0))}
+            totalLabel="joined in 12 months"
+            color="#3d8fd4"
+            label="businesses"
+            from={rangeFrom || firstMonth}
+            to={rangeTo || lastMonth}
+            points={monthly.map(item => ({ month: item.month, value: item.businesses ?? 0 }))}
+            empty={metrics ? 'Monthly totals are not available yet.' : 'Monthly totals are unavailable.'}
+          />
+        </div>
+      </section>
+
+      <section className="panel chart-group">
+        <div className="panel-heading">
+          <div>
+            <h2>Payments</h2>
+            <p>Success, cancelled, pending, and the summary.</p>
+          </div>
+        </div>
+        <div className="payment-charts">
         <article className="panel chart-panel">
           <div className="panel-heading">
             <div>
-              <h2>{'Shifts by status'}</h2>
-              <p>{'Current status of every shift in the database'}</p>
+              <h2>Success</h2>
+              <p>Payments that went through. Hover a day to see the number.</p>
             </div>
+            <strong className="split-total">{formatCount(paymentSuccess)}</strong>
           </div>
-          {shiftStatuses.length ? (
-            <div className="compact-list">
-              {shiftStatuses.map(item => (
-                <div className="compact-row" key={item.key}>
-                  <span className="compact-primary">
-                    <strong>{titleCase(item.key)}</strong>
-                    <small>
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          display: 'block',
-                          height: 6,
-                          borderRadius: 3,
-                          background: '#8B5CF6',
-                          width: `${Math.max(2, (item.count / largestStatus) * 100)}%`,
-                        }}
-                      />
-                    </small>
-                  </span>
-                  <span className="compact-rating">{formatCount(item.count)}</span>
-                </div>
-              ))}
+          {monthly.length ? <ForecastChart color="#1f9d6a" from={rangeFrom || firstMonth} label="success" points={monthly.map(item => ({ month: item.month, value: item.payments_succeeded ?? 0 }))} to={rangeTo || lastMonth} /> : <p className="empty-state">{metrics ? 'Payment totals are not available yet.' : 'Payment totals are unavailable.'}</p>}
+        </article>
+        <article className="panel chart-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Cancelled</h2>
+              <p>Payments that were cancelled. Hover a day to see the number.</p>
             </div>
-          ) : (
-            <p className="empty-state">{metrics ? 'No shifts have been posted yet.' : 'Shift metrics are unavailable.'}</p>
-          )}
-          <div className="chart-legend">
-            {metrics ? (
-              <span>{formatText('Platform fees on paid invoices: {{fees}} · Paid out to workers: {{paid}}', {
-                fees: formatMinorRupees(metrics.platform_fees_minor),
-                paid: formatMinorRupees(metrics.total_paid_out_minor),
-              })}</span>
-            ) : <span />}
-            <button className="text-action" onClick={() => onOpenSection('shifts')}>{'View shifts'} <ArrowRight size={14} /></button>
+            <strong className="split-total">{formatCount(paymentCancelled)}</strong>
+          </div>
+          {monthly.length ? <ForecastChart color="#d45861" from={rangeFrom || firstMonth} label="cancelled" points={monthly.map(item => ({ month: item.month, value: item.payments_cancelled ?? 0 }))} to={rangeTo || lastMonth} /> : null}
+        </article>
+        <article className="panel chart-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Pending</h2>
+              <p>Payments still waiting. Hover a day to see the number.</p>
+            </div>
+            <strong className="split-total">{formatCount(paymentPending)}</strong>
+          </div>
+          {monthly.length ? <ForecastChart color="#e0a33a" from={rangeFrom || firstMonth} label="pending" points={monthly.map(item => ({ month: item.month, value: item.payments_pending ?? 0 }))} to={rangeTo || lastMonth} /> : null}
+        </article>
+        <article className="panel payment-mix-card">
+          <div className="panel-heading">
+            <div>
+              <h2>Summary</h2>
+              <p>Success, cancelled, and pending together.</p>
+            </div>
+            <strong className="split-total">{formatCount(paymentSuccess + paymentCancelled + paymentPending)}</strong>
+          </div>
+          <div className="payment-mix">
+            <div className="payment-mix-row is-success"><i /><span>Success</span><strong>{formatCount(paymentSuccess)}</strong></div>
+            <div className="payment-mix-row is-cancelled"><i /><span>Cancelled</span><strong>{formatCount(paymentCancelled)}</strong></div>
+            <div className="payment-mix-row is-pending"><i /><span>Pending</span><strong>{formatCount(paymentPending)}</strong></div>
           </div>
         </article>
+        </div>
+      </section>
 
+      <section className="panel chart-group">
+        <div className="panel-heading">
+          <div>
+            <h2>Support tickets</h2>
+            <p>Open, in progress, closed, and the summary.</p>
+          </div>
+        </div>
+        <div className="payment-charts">
+        <article className="panel chart-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Open tickets</h2>
+              <p>Support tickets still open. Hover a day to see the number.</p>
+            </div>
+            <strong className="split-total">{formatCount(ticketsOpen)}</strong>
+          </div>
+          {monthly.length ? <ForecastChart color="#e0a33a" from={rangeFrom || firstMonth} label="open tickets" points={monthly.map(item => ({ month: item.month, value: item.tickets_open ?? 0 }))} to={rangeTo || lastMonth} /> : <p className="empty-state">{metrics ? 'Ticket totals are not available yet.' : 'Ticket totals are unavailable.'}</p>}
+        </article>
+        <article className="panel chart-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>In progress</h2>
+              <p>Support tickets being handled. Hover a day to see the number.</p>
+            </div>
+            <strong className="split-total">{formatCount(ticketsProgress)}</strong>
+          </div>
+          {monthly.length ? <ForecastChart color="#3d8fd4" from={rangeFrom || firstMonth} label="in progress" points={monthly.map(item => ({ month: item.month, value: item.tickets_in_progress ?? 0 }))} to={rangeTo || lastMonth} /> : null}
+        </article>
+        <article className="panel chart-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Closed tickets</h2>
+              <p>Support tickets closed that month. Hover a day to see the number.</p>
+            </div>
+            <strong className="split-total">{formatCount(ticketsClosed)}</strong>
+          </div>
+          {monthly.length ? <ForecastChart color="#1f9d6a" from={rangeFrom || firstMonth} label="closed tickets" points={monthly.map(item => ({ month: item.month, value: item.tickets_closed ?? 0 }))} to={rangeTo || lastMonth} /> : null}
+        </article>
+        <article className="panel payment-mix-card">
+          <div className="panel-heading">
+            <div>
+              <h2>Summary</h2>
+              <p>Open, in progress, and closed together.</p>
+            </div>
+            <strong className="split-total">{formatCount(ticketsOpen + ticketsProgress + ticketsClosed)}</strong>
+          </div>
+          <div className="payment-mix">
+            <div className="payment-mix-row is-pending"><i /><span>Open</span><strong>{formatCount(ticketsOpen)}</strong></div>
+            <div className="payment-mix-row is-progress"><i /><span>In progress</span><strong>{formatCount(ticketsProgress)}</strong></div>
+            <div className="payment-mix-row is-success"><i /><span>Closed</span><strong>{formatCount(ticketsClosed)}</strong></div>
+          </div>
+        </article>
+        </div>
+      </section>
+
+      <section className="panel chart-group">
+        <div className="panel-heading">
+          <div>
+            <h2>Work</h2>
+            <p>Completed, cancelled, pending, and the summary.</p>
+          </div>
+        </div>
+        <div className="payment-charts">
+          <article className="panel chart-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Completed</h2>
+                <p>Work finished. Hover a day to see the number.</p>
+              </div>
+              <strong className="split-total">{formatCount(workCompleted)}</strong>
+            </div>
+            {monthly.length ? <ForecastChart color="#1f9d6a" from={rangeFrom || firstMonth} label="completed" points={monthly.map(item => ({ month: item.month, value: item.work_completed ?? 0 }))} to={rangeTo || lastMonth} /> : <p className="empty-state">{metrics ? 'Work totals are not available yet.' : 'Work totals are unavailable.'}</p>}
+          </article>
+          <article className="panel chart-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Cancelled</h2>
+                <p>Work that was cancelled. Hover a day to see the number.</p>
+              </div>
+              <strong className="split-total">{formatCount(workCancelled)}</strong>
+            </div>
+            {monthly.length ? <ForecastChart color="#d45861" from={rangeFrom || firstMonth} label="work cancelled" points={monthly.map(item => ({ month: item.month, value: item.cancellations ?? 0 }))} to={rangeTo || lastMonth} /> : null}
+          </article>
+          <article className="panel chart-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Pending</h2>
+                <p>Work still open. Hover a day to see the number.</p>
+              </div>
+              <strong className="split-total">{formatCount(workPending)}</strong>
+            </div>
+            {monthly.length ? <ForecastChart color="#e0a33a" from={rangeFrom || firstMonth} label="work pending" points={monthly.map(item => ({ month: item.month, value: item.work_pending ?? 0 }))} to={rangeTo || lastMonth} /> : null}
+          </article>
+          <article className="panel payment-mix-card">
+            <div className="panel-heading">
+              <div>
+                <h2>Summary</h2>
+                <p>Completed, cancelled, and pending together.</p>
+              </div>
+              <strong className="split-total">{formatCount(workCompleted + workCancelled + workPending)}</strong>
+            </div>
+            <div className="payment-mix">
+              <div className="payment-mix-row is-success"><i /><span>Completed</span><strong>{formatCount(workCompleted)}</strong></div>
+              <div className="payment-mix-row is-cancelled"><i /><span>Cancelled</span><strong>{formatCount(workCancelled)}</strong></div>
+              <div className="payment-mix-row is-pending"><i /><span>Pending</span><strong>{formatCount(workPending)}</strong></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="panel chart-group">
+        <div className="panel-heading">
+          <div>
+            <h2>Shifts</h2>
+            <p>Posted and live each day, up to 6 months.</p>
+          </div>
+        </div>
+        <div className="payment-charts">
+          <article className="panel chart-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Posted</h2>
+                <p>Shifts posted that day. Hover to see the number.</p>
+              </div>
+              <strong className="split-total">{formatCount(shiftsPosted)}</strong>
+            </div>
+            {daily.length ? <DailyChart from={cappedFrom} to={selectedTo} series={[{ label: 'Posted', color: '#8a5ce9', points: daily.map(item => ({ day: item.day, value: item.posted })) }]} /> : <p className="empty-state">{metrics ? 'Daily shift totals are not available yet.' : 'Daily shift totals are unavailable.'}</p>}
+          </article>
+          <article className="panel chart-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Live</h2>
+                <p>Shifts that went live that day. Hover to see the number.</p>
+              </div>
+              <strong className="split-total">{formatCount(shiftsLive)}</strong>
+            </div>
+            {daily.length ? <DailyChart from={cappedFrom} to={selectedTo} series={[{ label: 'Live', color: '#3d8fd4', points: daily.map(item => ({ day: item.day, value: item.live })) }]} /> : null}
+          </article>
+        </div>
+      </section>
+
+      <section className="overview-main-grid">
         <article className="panel approvals-panel">
           <div className="panel-heading">
             <div>
@@ -279,5 +501,181 @@ export function OverviewPage({
         </div>
       </section>
     </div>
+  );
+}
+
+function addMonths(month: string, count: number) {
+  const [year, index] = month.split('-').map(Number);
+  if (!year || !index) return month;
+  const date = new Date(year, index - 1 + count, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function monthIndex(month: string) {
+  const [year, index] = month.split('-').map(Number);
+  if (!year || !index) return 0;
+  return year * 12 + index;
+}
+
+function withinSixMonths(from: string, to: string, edited: 'from' | 'to') {
+  const start = from <= to ? from : to;
+  const end = from <= to ? to : from;
+  if (monthIndex(end) - monthIndex(start) <= 5) return { from: start, to: end };
+  if (edited === 'from') return { from: start, to: addMonths(start, 5) };
+  return { from: addMonths(end, -5), to: end };
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function currentMonth() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(new Date());
+  const year = parts.find(part => part.type === 'year')?.value ?? '';
+  const month = parts.find(part => part.type === 'month')?.value ?? '';
+  return `${year}-${month}`;
+}
+
+function prettyMonth(month: string) {
+  const [year, index] = month.split('-').map(Number);
+  if (!year || !index) return month;
+  return `${MONTH_NAMES[index - 1]} ${year}`;
+}
+
+function MonthRange({
+  from,
+  to,
+  onFrom,
+  onTo,
+}: {
+  from: string;
+  to: string;
+  onFrom: (month: string) => void;
+  onTo: (month: string) => void;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  const latest = currentMonth();
+  const latestYear = Number(latest.slice(0, 4));
+  const [year, setYear] = useState(() => Number((from || to).slice(0, 4)) || latestYear);
+  const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => {
+    if (year > latestYear) setYear(latestYear);
+  }, [year, latestYear]);
+  const start = from <= to ? from : to;
+  const end = from <= to ? to : from;
+
+  const pick = (month: string) => {
+    if (month > latest) return;
+    if (!pending) {
+      setPending(month);
+      onFrom(month);
+      onTo(month);
+      return;
+    }
+    const next = withinSixMonths(pending, month, 'to');
+    onFrom(next.from);
+    onTo(next.to);
+    setPending(null);
+    setOpen(false);
+  };
+
+  return (
+    <div className="month-range-wrap" ref={wrapRef}>
+      <button className="month-range" onClick={() => setOpen(current => !current)} type="button">
+        <strong>{from ? prettyMonth(from) : 'Start'}</strong>
+        <span>—</span>
+        <strong>{to ? prettyMonth(to) : 'End'}</strong>
+      </button>
+      {open ? (
+        <div className="month-popover" role="dialog" aria-label="Choose up to 6 months">
+          <div className="month-popover-year">
+            <button onClick={() => setYear(current => current - 1)} type="button" aria-label="Previous year">‹</button>
+            <strong>{year}</strong>
+            <button disabled={year >= latestYear} onClick={() => setYear(current => Math.min(current + 1, latestYear))} type="button" aria-label="Next year">›</button>
+          </div>
+          <div className="month-grid">
+            {MONTH_NAMES.map((name, index) => {
+              const month = `${year}-${String(index + 1).padStart(2, '0')}`;
+              const future = month > latest;
+              const selected = !future && month >= start && month <= end && Boolean(start);
+              const edge = !future && (month === start || month === end);
+              return (
+                <button
+                  className={edge ? 'is-edge' : selected ? 'is-in' : ''}
+                  disabled={future}
+                  key={month}
+                  onClick={() => pick(month)}
+                  type="button"
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+          <p>{pending ? 'Now pick the end. 6 months max.' : 'Pick the start month.'}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ForecastPanel({
+  title,
+  total,
+  totalLabel,
+  color,
+  label,
+  from,
+  to,
+  points,
+  empty,
+}: {
+  title: string;
+  total: string;
+  totalLabel: string;
+  color: string;
+  label: string;
+  from: string;
+  to: string;
+  points: { month: string; value: number }[];
+  empty: string;
+}) {
+  return (
+    <article className="panel chart-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>{title}</h2>
+          <p>Actual line, then forecast when the range goes past this month.</p>
+        </div>
+      </div>
+      {points.length ? (
+        <>
+          <div className="chart-summary">
+            <div>
+              <strong>{total}</strong>
+              <span>{totalLabel}</span>
+            </div>
+          </div>
+          <ForecastChart color={color} from={from} label={label} points={points} to={to} />
+        </>
+      ) : (
+        <p className="empty-state">{empty}</p>
+      )}
+      <div className="chart-legend">
+        <span><i className="legend-line" style={{ background: color }} /> Actual</span>
+        <span><i className="legend-line legend-line-dashed" style={{ borderColor: color }} /> Forecast</span>
+      </div>
+    </article>
   );
 }

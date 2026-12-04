@@ -2,6 +2,28 @@ import { apiRequest } from './client';
 
 export type AdminCount = { key: string; count: number };
 
+export type AdminDay = {
+  day: string;
+  posted: number;
+  live: number;
+};
+
+export type AdminMonth = {
+  month: string;
+  workers: number;
+  businesses?: number;
+  cancellations?: number;
+  work_completed?: number;
+  work_pending?: number;
+  payments_minor: number;
+  payments_succeeded?: number;
+  payments_cancelled?: number;
+  payments_pending?: number;
+  tickets_open?: number;
+  tickets_in_progress?: number;
+  tickets_closed?: number;
+};
+
 /** `GET /api/v1/admin/metrics/overview`; money fields are paise. */
 export type AdminMetricsOverview = {
   users_total: number;
@@ -19,6 +41,8 @@ export type AdminMetricsOverview = {
   invoiced_paid_minor: number;
   platform_fees_minor: number;
   payments_succeeded_minor: number;
+  monthly?: AdminMonth[];
+  daily?: AdminDay[];
   currency: string;
 };
 
