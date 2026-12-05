@@ -70,7 +70,7 @@ function RefundForm({
 /** Customer payments with Razorpay IDs; admins can start a full or partial refund. */
 export function RoutePaymentsTab({ token, onSessionExpired }: TabProps) {
   const { busy, error, run } = useAdminCall(onSessionExpired);
-  const [status, setStatus] = useState('succeeded');
+  const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<RoutePayment[]>([]);
@@ -113,7 +113,7 @@ export function RoutePaymentsTab({ token, onSessionExpired }: TabProps) {
       <div className="panel-heading">
         <div>
           <h2>Payments</h2>
-          <p>Business payments as Razorpay reports them. Only Razorpay webhooks or API checks mark a payment captured.</p>
+          <p>Every business charge attempt — succeeded, pending, failed, expired and cancelled. Filter by status or search reference / Razorpay IDs.</p>
         </div>
         <div className="approve-row">
           <input aria-label="Search payments" onChange={(event) => setSearch(event.target.value)} placeholder="Reference or Razorpay ID" value={search} />

@@ -34,6 +34,8 @@ const QUICK_FILTERS: Partial<Record<AdminSection, QuickFilter[]>> = {
     { label: 'Pending', status: 'Pending' },
     { label: 'Failed', status: 'Failed' },
     { label: 'Succeeded', status: 'Succeeded' },
+    { label: 'Cancelled', status: 'Cancelled' },
+    { label: 'Expired', status: 'Expired' },
   ],
   payouts: [
     { label: 'Initiated', status: 'Initiated' },

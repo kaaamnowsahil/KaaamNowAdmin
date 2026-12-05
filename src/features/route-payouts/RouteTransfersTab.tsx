@@ -30,7 +30,7 @@ const CONFIRM: Partial<Record<TransferAction, (t: RouteTransfer) => string>> = {
 /** Worker transfers through Razorpay Route: approve, retry, re-check or release. */
 export function RouteTransfersTab({ token, onSessionExpired }: TabProps) {
   const { busy, error, run } = useAdminCall(onSessionExpired);
-  const [status, setStatus] = useState('pending');
+  const [status, setStatus] = useState('');
   const [items, setItems] = useState<RouteTransfer[]>([]);
   const [total, setTotal] = useState(0);
   const [notice, setNotice] = useState('');
@@ -69,8 +69,7 @@ export function RouteTransfersTab({ token, onSessionExpired }: TabProps) {
         <div>
           <h2>Worker transfers</h2>
           <p>
-            Created only after the business's final invoice is settled. Failed transfers keep the money on hold until
-            you retry or release them.
+            Worker withdrawals (paid, failed, processing and initiated). Use All statuses to see every payout attempt.
           </p>
         </div>
         <select aria-label="Transfer status" onChange={(event) => setStatus(event.target.value)} value={status}>
